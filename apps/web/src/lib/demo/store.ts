@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {
   can,
+  type AssignmentStatus,
   type CreateInviteRequest,
   type CreatePositionRequest,
   type DemoPersona,
@@ -15,6 +16,7 @@ import {
   type Position,
   type Profile,
   type RbacActor,
+  type ServiceStatus,
   type TeamSlug,
   type TeamWithPositions,
   type UpdateMemberPositionsRequest,
@@ -50,12 +52,58 @@ interface DemoInviteRecord {
   createdAt: string;
 }
 
-interface DemoStoreState {
+export interface DemoServiceRecord {
+  id: string;
+  title: string;
+  serviceType: string;
+  serviceDate: string;
+  startTime: string;
+  endTime: string | null;
+  location: string;
+  rehearsalAt: string | null;
+  rehearsalNotes: string | null;
+  themeNotes: string | null;
+  status: ServiceStatus;
+  templateId: string | null;
+  publishedAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DemoAssignmentRecord {
+  id: string;
+  serviceId: string;
+  positionId: string;
+  profileId: string;
+  status: AssignmentStatus;
+  notes: string | null;
+  declineReason: string | null;
+  conflictOverride: boolean;
+  assignedBy: string | null;
+  respondedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DemoBlockoutRecord {
+  id: string;
+  profileId: string;
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface DemoStoreState {
   teams: DemoTeamRecord[];
   positions: Position[];
   members: DemoMemberRecord[];
   personaToMemberId: Record<DemoPersona, string>;
   invites: DemoInviteRecord[];
+  services: DemoServiceRecord[];
+  assignments: DemoAssignmentRecord[];
+  blockouts: DemoBlockoutRecord[];
 }
 
 const TEAM_IDS = {
@@ -361,6 +409,175 @@ function createInitialInvites(): DemoInviteRecord[] {
   ];
 }
 
+function createInitialServices(): DemoServiceRecord[] {
+  return [
+    {
+      id: '60000000-0000-4000-8000-000000000001',
+      title: 'Sunday 1st Service',
+      serviceType: 'Sunday Service',
+      serviceDate: '2027-01-03',
+      startTime: '09:00',
+      endTime: '10:30',
+      location: 'Main Sanctuary',
+      rehearsalAt: '2027-01-02T06:00:00.000Z',
+      rehearsalNotes: 'Soundcheck starts 30 mins before band rehearsal.',
+      themeNotes: 'Ignite the Year — Fresh Fire',
+      status: 'published',
+      templateId: '30000000-0000-4000-8000-000000000001',
+      publishedAt: SEED_TIMESTAMP,
+      createdBy: '20000000-0000-4000-8000-000000000001',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '60000000-0000-4000-8000-000000000002',
+      title: 'Sunday 2nd Service',
+      serviceType: 'Sunday Service',
+      serviceDate: '2027-01-03',
+      startTime: '11:00',
+      endTime: '12:30',
+      location: 'Main Sanctuary',
+      rehearsalAt: '2027-01-02T06:00:00.000Z',
+      rehearsalNotes: 'Same worship setlist as 1st service.',
+      themeNotes: 'Ignite the Year — Fresh Fire',
+      status: 'published',
+      templateId: '30000000-0000-4000-8000-000000000001',
+      publishedAt: SEED_TIMESTAMP,
+      createdBy: '20000000-0000-4000-8000-000000000001',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '60000000-0000-4000-8000-000000000003',
+      title: 'Midweek Prayer & Worship',
+      serviceType: 'Midweek',
+      serviceDate: '2027-01-06',
+      startTime: '19:00',
+      endTime: '20:30',
+      location: 'Fellowship Hall',
+      rehearsalAt: '2027-01-06T09:30:00.000Z',
+      rehearsalNotes: 'Acoustic set + communion prep.',
+      themeNotes: 'Seek First',
+      status: 'draft',
+      templateId: '30000000-0000-4000-8000-000000000002',
+      publishedAt: null,
+      createdBy: '20000000-0000-4000-8000-000000000002',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+  ];
+}
+
+function createInitialAssignments(): DemoAssignmentRecord[] {
+  return [
+    {
+      id: '70000000-0000-4000-8000-000000000001',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      positionId: '11000000-0000-4000-8000-000000000001', // Keys
+      profileId: '20000000-0000-4000-8000-000000000002', // Hannah
+      status: 'confirmed',
+      notes: 'MD on Sunday morning',
+      declineReason: null,
+      conflictOverride: false,
+      assignedBy: '20000000-0000-4000-8000-000000000001',
+      respondedAt: SEED_TIMESTAMP,
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '70000000-0000-4000-8000-000000000002',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      positionId: '11000000-0000-4000-8000-000000000003', // Acoustic Guitar
+      profileId: '20000000-0000-4000-8000-000000000005', // Caleb (pending!)
+      status: 'pending',
+      notes: 'Capo 2 on opener',
+      declineReason: null,
+      conflictOverride: false,
+      assignedBy: '20000000-0000-4000-8000-000000000002',
+      respondedAt: null,
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '70000000-0000-4000-8000-000000000003',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      positionId: '11000000-0000-4000-8000-000000000002', // Drums
+      profileId: '20000000-0000-4000-8000-000000000007', // Elena
+      status: 'confirmed',
+      notes: null,
+      declineReason: null,
+      conflictOverride: false,
+      assignedBy: '20000000-0000-4000-8000-000000000002',
+      respondedAt: SEED_TIMESTAMP,
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '70000000-0000-4000-8000-000000000004',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      positionId: '12000000-0000-4000-8000-000000000001', // FOH Sound
+      profileId: '20000000-0000-4000-8000-000000000003', // Marco
+      status: 'confirmed',
+      notes: null,
+      declineReason: null,
+      conflictOverride: false,
+      assignedBy: '20000000-0000-4000-8000-000000000001',
+      respondedAt: SEED_TIMESTAMP,
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '70000000-0000-4000-8000-000000000005',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      positionId: '13000000-0000-4000-8000-000000000001', // Head Usher
+      profileId: '20000000-0000-4000-8000-000000000004', // Grace
+      status: 'confirmed',
+      notes: 'Arrive 8:15 AM',
+      declineReason: null,
+      conflictOverride: false,
+      assignedBy: '20000000-0000-4000-8000-000000000001',
+      respondedAt: SEED_TIMESTAMP,
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '70000000-0000-4000-8000-000000000006',
+      serviceId: '60000000-0000-4000-8000-000000000002',
+      positionId: '12000000-0000-4000-8000-000000000002', // Lights
+      profileId: '20000000-0000-4000-8000-000000000009', // Toby
+      status: 'confirmed',
+      notes: 'Warm amber wash on opener',
+      declineReason: null,
+      conflictOverride: false,
+      assignedBy: '20000000-0000-4000-8000-000000000003',
+      respondedAt: SEED_TIMESTAMP,
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+  ];
+}
+
+function createInitialBlockouts(): DemoBlockoutRecord[] {
+  return [
+    {
+      id: '80000000-0000-4000-8000-000000000001',
+      profileId: '20000000-0000-4000-8000-000000000007', // Elena
+      startDate: '2027-01-06',
+      endDate: '2027-01-07',
+      reason: 'Family trip out of town',
+      createdAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '80000000-0000-4000-8000-000000000002',
+      profileId: '20000000-0000-4000-8000-000000000005', // Caleb
+      startDate: '2027-01-10',
+      endDate: '2027-01-10',
+      reason: 'Work shift',
+      createdAt: SEED_TIMESTAMP,
+    },
+  ];
+}
+
 function createInitialState(): DemoStoreState {
   return {
     teams: createInitialTeams(),
@@ -375,6 +592,9 @@ function createInitialState(): DemoStoreState {
       pending: '20000000-0000-4000-8000-000000000006',
     },
     invites: createInitialInvites(),
+    services: createInitialServices(),
+    assignments: createInitialAssignments(),
+    blockouts: createInitialBlockouts(),
   };
 }
 
@@ -387,6 +607,10 @@ function getStore(): DemoStoreState {
     globalForDemo.__pawDemoStore = createInitialState();
   }
   return globalForDemo.__pawDemoStore;
+}
+
+export function getInternalDemoStore(): DemoStoreState {
+  return getStore();
 }
 
 export function resetDemoStore(): void {

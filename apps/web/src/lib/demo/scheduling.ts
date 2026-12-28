@@ -1,0 +1,541 @@
+import crypto from 'node:crypto';
+import {
+  can,
+  checkAssignmentConflicts,
+  getPermissionDenialCode,
+  type AssignmentCounts,
+  type BlockoutDate,
+  type BlockoutsQuery,
+  type ConflictsCheckData,
+  type CreateAssignmentRequest,
+  type CreateBlockoutRequest,
+  type CreateServiceRequest,
+  type RbacActor,
+  type RespondAssignmentRequest,
+  type ServiceAssignment,
+  type ServiceDetail,
+  type ServicesQuery,
+  type ServiceSummary,
+  type UpdateServiceRequest,
+} from '@paw/shared';
+import { ApiHttpError } from '@/lib/api/errors';
+import {
+  getInternalDemoStore,
+  type DemoAssignmentRecord,
+  type DemoBlockoutRecord,
+  type DemoServiceRecord,
+  type DemoStoreState,
+} from './store';
+
+function buildAssignmentDto(
+  store: DemoStoreState,
+  service: DemoServiceRecord,
+  record: DemoAssignmentRecord,
+): ServiceAssignment | null {
+  const pos = store.positions.find((p) => p.id === record.positionId);
+  if (!pos) return null;
+  const team = store.teams.find((t) => t.id === pos.teamId);
+  if (!team) return null;
+  const member = store.members.find((m) => m.profile.id === record.profileId);
+  if (!member) return null;
+
+  const existingServiceAssignments = store.assignments
+    .filter((a) => a.serviceId === service.id)
+    .map((a) => {
+      const p = store.positions.find((item) => item.id === a.positionId);
+      return {
+        id: a.id,
+        profileId: a.profileId,
+        status: a.status,
+        positionLabel: p ? `${p.category}: ${p.name}` : 'Unknown Position',
+      };
+    });
+
+  const conflictReport = checkAssignmentConflicts({
+    serviceDate: service.serviceDate,
+    profileId: record.profileId,
+    ignoreAssignmentId: record.id,
+    existingServiceAssignments,
+    memberBlockouts: store.blockouts,
+  });
+
+  return {
+    id: record.id,
+    serviceId: record.serviceId,
+    positionId: record.positionId,
+    teamId: team.id,
+    teamSlug: team.slug,
+    teamName: team.name,
+    category: pos.category,
+    positionName: pos.name,
+    profileId: record.profileId,
+    memberName: member.profile.fullName,
+    memberEmail: member.profile.email,
+    status: record.status,
+    notes: record.notes,
+    declineReason: record.declineReason,
+    conflictOverride: record.conflictOverride,
+    respondedAt: record.respondedAt,
+    conflicts: record.status === 'declined' ? [] : conflictReport.warnings,
+  };
+}
+
+function buildCounts(assignments: ServiceAssignment[]): AssignmentCounts {
+  return {
+    total: assignments.length,
+    confirmed: assignments.filter((a) => a.status === 'confirmed').length,
+    pending: assignments.filter(
+      (a) => a.status === 'pending' || a.status === 'swap_requested',
+    ).length,
+    declined: assignments.filter((a) => a.status === 'declined').length,
+  };
+}
+
+function buildServiceSummary(
+  store: DemoStoreState,
+  service: DemoServiceRecord,
+  actorId: string,
+): { summary: ServiceSummary; assignments: ServiceAssignment[] } {
+  const assignments = store.assignments
+    .filter((a) => a.serviceId === service.id)
+    .map((a) => buildAssignmentDto(store, service, a))
+    .filter((item): item is ServiceAssignment => item !== null)
+    .sort((a, b) => a.teamName.localeCompare(b.teamName) || a.positionName.localeCompare(b.positionName));
+
+  return {
+    summary: {
+      id: service.id,
+      title: service.title,
+      serviceType: service.serviceType,
+      serviceDate: service.serviceDate,
+      startTime: service.startTime,
+      endTime: service.endTime,
+      location: service.location,
+      rehearsalAt: service.rehearsalAt,
+      rehearsalNotes: service.rehearsalNotes,
+      themeNotes: service.themeNotes,
+      status: service.status,
+      templateId: service.templateId,
+      publishedAt: service.publishedAt,
+      createdAt: service.createdAt,
+      updatedAt: service.updatedAt,
+      assignmentCounts: buildCounts(assignments),
+      myAssignments: assignments.filter((a) => a.profileId === actorId),
+    },
+    assignments,
+  };
+}
+
+export function listDemoServices(
+  actor: RbacActor,
+  query: ServicesQuery,
+): ServiceSummary[] {
+  const store = getInternalDemoStore();
+  const canSeeDrafts = actor.role !== 'member';
+
+  return store.services
+    .filter((svc) => {
+      if (!canSeeDrafts && svc.status !== 'published' && svc.status !== 'completed') {
+        return false;
+      }
+      if (query.status && svc.status !== query.status) return false;
+      if (query.from && svc.serviceDate < query.from) return false;
+      if (query.to && svc.serviceDate > query.to) return false;
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        a.serviceDate.localeCompare(b.serviceDate) ||
+        a.startTime.localeCompare(b.startTime),
+    )
+    .map((svc) => buildServiceSummary(store, svc, actor.id).summary);
+}
+
+export function getDemoServiceDetail(
+  serviceId: string,
+  actor: RbacActor,
+): ServiceDetail {
+  const store = getInternalDemoStore();
+  const service = store.services.find((s) => s.id === serviceId);
+  if (!service) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
+  }
+  if (
+    actor.role === 'member' &&
+    service.status !== 'published' &&
+    service.status !== 'completed'
+  ) {
+    throw new ApiHttpError(
+      403,
+      'FORBIDDEN_ROLE',
+      'Draft or cancelled services are only visible to Team Leads and Admins.',
+    );
+  }
+
+  const { summary, assignments } = buildServiceSummary(store, service, actor.id);
+  const conflictsCount = assignments.filter((a) => a.conflicts.length > 0).length;
+
+  return {
+    service: summary,
+    assignments,
+    conflictsCount,
+  };
+}
+
+export function createDemoService(
+  actorId: string,
+  input: CreateServiceRequest,
+): ServiceSummary {
+  const store = getInternalDemoStore();
+  const now = new Date().toISOString();
+  const created: DemoServiceRecord = {
+    id: crypto.randomUUID(),
+    title: input.title,
+    serviceType: input.serviceType,
+    serviceDate: input.serviceDate,
+    startTime: input.startTime,
+    endTime: input.endTime ?? null,
+    location: input.location,
+    rehearsalAt: input.rehearsalAt ?? null,
+    rehearsalNotes: input.rehearsalNotes ?? null,
+    themeNotes: input.themeNotes ?? null,
+    status: input.status,
+    templateId: null,
+    publishedAt: input.status === 'published' ? now : null,
+    createdBy: actorId,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.services.push(created);
+  return buildServiceSummary(store, created, actorId).summary;
+}
+
+export function updateDemoService(
+  serviceId: string,
+  actorId: string,
+  input: UpdateServiceRequest,
+): ServiceSummary {
+  const store = getInternalDemoStore();
+  const service = store.services.find((s) => s.id === serviceId);
+  if (!service) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
+  }
+
+  const nextStart = input.startTime ?? service.startTime;
+  const nextEnd = input.endTime !== undefined ? input.endTime : service.endTime;
+  if (nextEnd && nextEnd <= nextStart) {
+    throw new ApiHttpError(
+      400,
+      'VALIDATION_ERROR',
+      'End time must be later than start time.',
+    );
+  }
+
+  const now = new Date().toISOString();
+  if (input.title !== undefined) service.title = input.title;
+  if (input.serviceType !== undefined) service.serviceType = input.serviceType;
+  if (input.serviceDate !== undefined) service.serviceDate = input.serviceDate;
+  service.startTime = nextStart;
+  service.endTime = nextEnd;
+  if (input.location !== undefined) service.location = input.location;
+  if (input.rehearsalAt !== undefined) service.rehearsalAt = input.rehearsalAt;
+  if (input.rehearsalNotes !== undefined) {
+    service.rehearsalNotes = input.rehearsalNotes;
+  }
+  if (input.themeNotes !== undefined) service.themeNotes = input.themeNotes;
+  if (input.status !== undefined) {
+    service.status = input.status;
+    if (input.status === 'published' && !service.publishedAt) {
+      service.publishedAt = now;
+    }
+  }
+  service.updatedAt = now;
+
+  return buildServiceSummary(store, service, actorId).summary;
+}
+
+export function deleteDemoService(serviceId: string): {
+  deleted: true;
+  id: string;
+} {
+  const store = getInternalDemoStore();
+  const idx = store.services.findIndex((s) => s.id === serviceId);
+  if (idx === -1) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
+  }
+  store.services.splice(idx, 1);
+  store.assignments = store.assignments.filter((a) => a.serviceId !== serviceId);
+  return { deleted: true, id: serviceId };
+}
+
+export function checkDemoServiceConflicts(
+  serviceId: string,
+  profileId: string,
+): ConflictsCheckData {
+  const store = getInternalDemoStore();
+  const service = store.services.find((s) => s.id === serviceId);
+  if (!service) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
+  }
+  const member = store.members.find((m) => m.profile.id === profileId);
+  if (!member) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Member not found.');
+  }
+
+  const existingServiceAssignments = store.assignments
+    .filter((a) => a.serviceId === service.id)
+    .map((a) => {
+      const p = store.positions.find((item) => item.id === a.positionId);
+      return {
+        id: a.id,
+        profileId: a.profileId,
+        status: a.status,
+        positionLabel: p ? `${p.category}: ${p.name}` : 'Unknown Position',
+      };
+    });
+
+  return checkAssignmentConflicts({
+    serviceDate: service.serviceDate,
+    profileId,
+    existingServiceAssignments,
+    memberBlockouts: store.blockouts,
+  });
+}
+
+export function createDemoAssignment(
+  serviceId: string,
+  actor: RbacActor,
+  input: CreateAssignmentRequest,
+): ServiceAssignment {
+  const store = getInternalDemoStore();
+  const service = store.services.find((s) => s.id === serviceId);
+  if (!service) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
+  }
+  const position = store.positions.find((p) => p.id === input.positionId);
+  if (!position || !position.isActive) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Active position not found.');
+  }
+  const member = store.members.find((m) => m.profile.id === input.profileId);
+  if (!member || member.profile.status !== 'active') {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Active volunteer not found.');
+  }
+
+  if (!can(actor, 'assignment:manage', { teamId: position.teamId })) {
+    throw new ApiHttpError(
+      403,
+      getPermissionDenialCode(actor, 'assignment:manage', {
+        teamId: position.teamId,
+      }),
+      'You can only manage roster assignments for your own team.',
+    );
+  }
+
+  const duplicate = store.assignments.find(
+    (a) =>
+      a.serviceId === serviceId &&
+      a.positionId === input.positionId &&
+      a.profileId === input.profileId,
+  );
+  if (duplicate) {
+    throw new ApiHttpError(
+      409,
+      'CONFLICT_DUPLICATE',
+      `${member.profile.fullName} is already assigned to ${position.name} for this service.`,
+    );
+  }
+
+  const conflictReport = checkDemoServiceConflicts(serviceId, input.profileId);
+  if (conflictReport.hasConflicts && !input.allowConflictOverride) {
+    const primaryCode =
+      conflictReport.blockouts.length > 0
+        ? 'CONFLICT_BLOCKOUT_DATE'
+        : 'CONFLICT_DOUBLE_BOOKED';
+    throw new ApiHttpError(
+      409,
+      primaryCode,
+      primaryCode === 'CONFLICT_BLOCKOUT_DATE'
+        ? `${member.profile.fullName} has a blockout date covering ${service.serviceDate}.`
+        : `${member.profile.fullName} is already scheduled on another role in this service.`,
+      conflictReport.warnings.map((w) => ({
+        field: 'profileId',
+        code: w.code,
+        message: w.message,
+        context: {
+          canOverride: true,
+          kind: w.kind,
+          relatedId: w.relatedId,
+        },
+      })),
+    );
+  }
+
+  const now = new Date().toISOString();
+  const created: DemoAssignmentRecord = {
+    id: crypto.randomUUID(),
+    serviceId,
+    positionId: input.positionId,
+    profileId: input.profileId,
+    status: 'pending',
+    notes: input.notes ?? null,
+    declineReason: null,
+    conflictOverride: conflictReport.hasConflicts,
+    assignedBy: actor.id,
+    respondedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.assignments.push(created);
+
+  const dto = buildAssignmentDto(store, service, created);
+  if (!dto) {
+    throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build assignment.');
+  }
+  return dto;
+}
+
+export function deleteDemoAssignment(
+  assignmentId: string,
+  actor: RbacActor,
+): { deleted: true; id: string } {
+  const store = getInternalDemoStore();
+  const idx = store.assignments.findIndex((a) => a.id === assignmentId);
+  if (idx === -1) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Assignment not found.');
+  }
+  const assignment = store.assignments[idx];
+  const position = assignment
+    ? store.positions.find((p) => p.id === assignment.positionId)
+    : undefined;
+  if (!position) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Position not found.');
+  }
+  if (!can(actor, 'assignment:manage', { teamId: position.teamId })) {
+    throw new ApiHttpError(
+      403,
+      getPermissionDenialCode(actor, 'assignment:manage', {
+        teamId: position.teamId,
+      }),
+      'You can only remove roster assignments for your own team.',
+    );
+  }
+  store.assignments.splice(idx, 1);
+  return { deleted: true, id: assignmentId };
+}
+
+export function respondDemoAssignment(
+  assignmentId: string,
+  actor: RbacActor,
+  input: RespondAssignmentRequest,
+): ServiceAssignment {
+  const store = getInternalDemoStore();
+  const assignment = store.assignments.find((a) => a.id === assignmentId);
+  if (!assignment) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Assignment not found.');
+  }
+  if (!can(actor, 'assignment:respond', { ownerId: assignment.profileId })) {
+    throw new ApiHttpError(
+      403,
+      'FORBIDDEN_ROLE',
+      'Only the assigned volunteer can confirm or decline this slot.',
+    );
+  }
+
+  const now = new Date().toISOString();
+  assignment.status = input.status;
+  assignment.declineReason =
+    input.status === 'declined' ? (input.declineReason ?? null) : null;
+  assignment.respondedAt = now;
+  assignment.updatedAt = now;
+
+  const service = store.services.find((s) => s.id === assignment.serviceId);
+  if (!service) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
+  }
+  const dto = buildAssignmentDto(store, service, assignment);
+  if (!dto) {
+    throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build assignment.');
+  }
+  return dto;
+}
+
+function buildBlockoutDto(
+  store: DemoStoreState,
+  record: DemoBlockoutRecord,
+): BlockoutDate {
+  const member = store.members.find((m) => m.profile.id === record.profileId);
+  return {
+    id: record.id,
+    profileId: record.profileId,
+    memberName: member?.profile.fullName ?? 'Unknown Volunteer',
+    startDate: record.startDate,
+    endDate: record.endDate,
+    reason: record.reason,
+    createdAt: record.createdAt,
+  };
+}
+
+export function listDemoBlockouts(
+  actor: RbacActor,
+  query: BlockoutsQuery,
+): BlockoutDate[] {
+  const store = getInternalDemoStore();
+  const canViewAll = can(actor, 'blockout:view_all');
+
+  if (!canViewAll && query.profileId && query.profileId !== actor.id) {
+    throw new ApiHttpError(
+      403,
+      'FORBIDDEN_ROLE',
+      'Members can only view their own blockout dates.',
+    );
+  }
+
+  return store.blockouts
+    .filter((b) => {
+      if (!canViewAll && b.profileId !== actor.id) return false;
+      if (query.profileId && b.profileId !== query.profileId) return false;
+      if (query.from && b.endDate < query.from) return false;
+      if (query.to && b.startDate > query.to) return false;
+      return true;
+    })
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+    .map((b) => buildBlockoutDto(store, b));
+}
+
+export function createDemoBlockout(
+  actor: RbacActor,
+  input: CreateBlockoutRequest,
+): BlockoutDate {
+  const store = getInternalDemoStore();
+  const created: DemoBlockoutRecord = {
+    id: crypto.randomUUID(),
+    profileId: actor.id,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    reason: input.reason ?? null,
+    createdAt: new Date().toISOString(),
+  };
+  store.blockouts.push(created);
+  return buildBlockoutDto(store, created);
+}
+
+export function deleteDemoBlockout(
+  blockoutId: string,
+  actor: RbacActor,
+): { deleted: true; id: string } {
+  const store = getInternalDemoStore();
+  const idx = store.blockouts.findIndex((b) => b.id === blockoutId);
+  if (idx === -1) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Blockout date not found.');
+  }
+  const blockout = store.blockouts[idx];
+  if (!blockout || !can(actor, 'blockout:delete', { ownerId: blockout.profileId })) {
+    throw new ApiHttpError(
+      403,
+      'FORBIDDEN_ROLE',
+      'You can only delete your own blockout dates.',
+    );
+  }
+  store.blockouts.splice(idx, 1);
+  return { deleted: true, id: blockoutId };
+}
