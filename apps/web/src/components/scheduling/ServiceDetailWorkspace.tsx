@@ -15,6 +15,7 @@ import {
 } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
 import { RunOfShowTab } from '@/components/run-of-show/RunOfShowTab';
+import { loadOfflineSnapshot } from '@/lib/offline/db';
 import { ShareLineupButton } from './ShareLineupModal';
 
 interface PendingConflictOverride {
@@ -78,7 +79,17 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
         setMembers(activeMembers);
       }
     } catch {
-      setNotice({ type: 'error', text: 'Unable to load service roster.' });
+      const cached = await loadOfflineSnapshot();
+      const cachedSvc = cached?.services.find((s) => s.service.id === serviceId);
+      if (cachedSvc) {
+        setDetail(cachedSvc);
+        setNotice({
+          type: 'success',
+          text: 'Showing cached offline service roster.',
+        });
+      } else {
+        setNotice({ type: 'error', text: 'Unable to load service roster.' });
+      }
     } finally {
       setLoading(false);
     }
@@ -256,6 +267,37 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
     }
   }
 
+  async function sendTeamReminder() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v1/services/${serviceId}/notify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          channels: ['in_app', 'push', 'email'],
+        }),
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: { recipientsCount: number };
+        error?: { message: string };
+      };
+      if (!res.ok || !body.ok) {
+        setNotice({
+          type: 'error',
+          text: body.error?.message ?? 'Could not send reminder.',
+        });
+        return;
+      }
+      setNotice({
+        type: 'success',
+        text: `Reminder queued for ${body.data?.recipientsCount ?? 0} assigned volunteer(s).`,
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function togglePublish() {
     if (!detail) return;
     const nextStatus =
@@ -315,6 +357,16 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
           ← Back to Services
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          {canEditService && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void sendTeamReminder()}
+              className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20"
+            >
+              Send Reminder
+            </button>
+          )}
           <Link
             href={`/services/${serviceId}/print`}
             className="rounded-lg border border-[var(--tacc-border)] bg-[var(--tacc-surface)] px-3 py-1.5 text-xs font-semibold hover:border-[#F15A24]"

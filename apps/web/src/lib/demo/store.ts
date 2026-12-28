@@ -15,6 +15,7 @@ import {
   type MemberPositionSummary,
   type MembersQuery,
   type MinistryRole,
+  type NotificationType,
   type Position,
   type Profile,
   type RbacActor,
@@ -185,6 +186,28 @@ export interface DemoRunOfShowItemRecord {
   cueUsher: string | null;
 }
 
+export interface DemoNotificationRecord {
+  id: string;
+  profileId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  linkUrl: string | null;
+  metadata: Record<string, unknown>;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface DemoPushSubscriptionRecord {
+  id: string;
+  profileId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string | null;
+  createdAt: string;
+}
+
 export interface DemoStoreState {
   teams: DemoTeamRecord[];
   positions: Position[];
@@ -199,6 +222,8 @@ export interface DemoStoreState {
   songMediaLinks: DemoSongMediaRecord[];
   templates: DemoTemplateRecord[];
   runOfShowItems: DemoRunOfShowItemRecord[];
+  notifications: DemoNotificationRecord[];
+  pushSubscriptions: DemoPushSubscriptionRecord[];
 }
 
 const TEAM_IDS = {
@@ -1073,6 +1098,55 @@ function createInitialRunOfShow(): DemoRunOfShowItemRecord[] {
   ];
 }
 
+function createInitialNotifications(): DemoNotificationRecord[] {
+  return [
+    {
+      id: '91000000-0000-4000-8000-000000000001',
+      profileId: '20000000-0000-4000-8000-000000000001', // Admin
+      type: 'member_pending_approval',
+      title: '2 volunteers awaiting approval',
+      body: 'Mia Dela Cruz and Lukas Tan are waiting in the onboarding queue.',
+      linkUrl: '/team',
+      metadata: { pendingCount: 2 },
+      readAt: null,
+      createdAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '91000000-0000-4000-8000-000000000002',
+      profileId: '20000000-0000-4000-8000-000000000002', // Music Lead
+      type: 'service_reminder',
+      title: 'Sunday 1st Service rehearsal coming up',
+      body: 'Soundcheck starts 30 mins early. Review keys & Capo notes in Run-of-Show.',
+      linkUrl: '/services/60000000-0000-4000-8000-000000000001',
+      metadata: { serviceId: '60000000-0000-4000-8000-000000000001' },
+      readAt: null,
+      createdAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '91000000-0000-4000-8000-000000000003',
+      profileId: '20000000-0000-4000-8000-000000000003', // Production Lead
+      type: 'swap_requested',
+      title: 'Incoming swap request from Toby Aquino',
+      body: 'Toby requested coverage for Lights during Sunday 2nd Service.',
+      linkUrl: '/availability',
+      metadata: { swapId: '90000000-0000-4000-8000-000000000001' },
+      readAt: null,
+      createdAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '91000000-0000-4000-8000-000000000004',
+      profileId: '20000000-0000-4000-8000-000000000005', // Member (Caleb)
+      type: 'assignment_created',
+      title: 'You were scheduled: Acoustic Guitar',
+      body: 'Sunday 1st Service (2027-01-03 09:00). Please confirm your availability.',
+      linkUrl: '/services/60000000-0000-4000-8000-000000000001',
+      metadata: { assignmentId: '70000000-0000-4000-8000-000000000002' },
+      readAt: null,
+      createdAt: SEED_TIMESTAMP,
+    },
+  ];
+}
+
 function createInitialState(): DemoStoreState {
   return {
     teams: createInitialTeams(),
@@ -1095,6 +1169,8 @@ function createInitialState(): DemoStoreState {
     songMediaLinks: createInitialSongMedia(),
     templates: createInitialTemplates(),
     runOfShowItems: createInitialRunOfShow(),
+    notifications: createInitialNotifications(),
+    pushSubscriptions: [],
   };
 }
 

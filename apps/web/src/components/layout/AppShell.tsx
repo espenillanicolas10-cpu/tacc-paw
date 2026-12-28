@@ -20,7 +20,7 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { me, loading } = useApp();
+  const { me, loading, isOnline, unreadCount, lastSyncedAt } = useApp();
 
   const isPending = me?.profile.status === 'pending_approval';
 
@@ -71,12 +71,19 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }`}
               >
                 <span>{item.label}</span>
-                {active && (
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ background: 'var(--tacc-gradient-flame)' }}
-                  />
-                )}
+                <span className="flex items-center gap-1.5">
+                  {item.href === '/notifications' && unreadCount > 0 && (
+                    <span className="rounded-full bg-[#E52521] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                  {active && (
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ background: 'var(--tacc-gradient-flame)' }}
+                    />
+                  )}
+                </span>
               </Link>
             );
           })}
@@ -120,6 +127,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content */}
       <main className="px-4 py-6 pb-24 md:ml-64 md:px-8 md:py-8 md:pb-10">
+        {!isOnline && (
+          <div
+            role="status"
+            className="no-print mx-auto mb-4 max-w-5xl rounded-xl border border-[#FBB03B]/50 bg-[#FBB03B]/15 px-4 py-2.5 text-xs font-medium text-[#FBB03B]"
+          >
+            Offline Mode — serving cached Sunday lineups, run-of-show, and chord
+            charts
+            {lastSyncedAt
+              ? ` (last synced ${new Date(lastSyncedAt).toLocaleString()}).`
+              : '.'}
+          </div>
+        )}
         {loading && !me ? (
           <div className="mx-auto max-w-5xl rounded-2xl border border-[var(--tacc-border)] bg-[var(--tacc-surface)] p-8 text-sm text-[var(--tacc-text-muted)]">
             Loading TACC Worship &amp; Services workspace...

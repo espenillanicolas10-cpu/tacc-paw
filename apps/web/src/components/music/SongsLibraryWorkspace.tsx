@@ -9,6 +9,7 @@ import {
   type SongsListData,
 } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
+import { loadOfflineSnapshot } from '@/lib/offline/db';
 
 export function SongsLibraryWorkspace() {
   const { actor, me } = useApp();
@@ -38,6 +39,17 @@ export function SongsLibraryWorkspace() {
       });
       if (!res.ok) return;
       setData(songsListResponseSchema.parse(await res.json()).data);
+    } catch {
+      const cached = await loadOfflineSnapshot();
+      if (cached) {
+        const tagSet = new Set<string>();
+        cached.songs.forEach((s) => s.tags.forEach((t) => tagSet.add(t)));
+        setData({
+          items: cached.songs,
+          total: cached.songs.length,
+          availableTags: Array.from(tagSet).sort(),
+        });
+      }
     } finally {
       setLoading(false);
     }

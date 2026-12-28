@@ -1,14 +1,27 @@
-// TACC Worship & Services (PAW) — Service Worker (Slice 0 stub)
-// Full offline Sunday snapshot sync (/api/v1/offline/upcoming + IndexedDB) arrives in Slice 6.
+// TACC Worship & Services (PAW) — Service Worker (Slice 6)
+// Caches the app shell for offline Sunday access and handles Web Push notifications.
 
-const CACHE_NAME = 'paw-shell-v1';
-const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/tacc-logo.png'];
+const CACHE_NAME = 'paw-shell-v2';
+const SHELL_ASSETS = [
+  '/',
+  '/services',
+  '/songs',
+  '/availability',
+  '/templates',
+  '/team',
+  '/notifications',
+  '/manifest.webmanifest',
+  '/tacc-logo.png',
+  '/icons/icon-192.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then((cache) =>
+        Promise.allSettled(SHELL_ASSETS.map((url) => cache.add(url))),
+      )
       .catch(() => undefined),
   );
   self.skipWaiting();
@@ -39,24 +52,44 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    fetch(request).catch(() => caches.match(request).then((res) => res || caches.match('/'))),
+    fetch(request)
+      .then((response) => {
+        if (response.ok && url.origin === self.location.origin) {
+          const copy = response.clone();
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, copy))
+            .catch(() => undefined);
+        }
+        return response;
+      })
+      .catch(() =>
+        caches
+          .match(request)
+          .then((cached) => cached || caches.match('/')),
+      ),
   );
 });
 
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {};
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
   const title = data.title || 'TACC Worship & Services';
   const options = {
     body: data.body || 'You have a new ministry update.',
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
-    data: { url: data.url || '/' },
+    data: { url: data.url || '/notifications' },
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || '/';
+  const targetUrl = event.notification.data?.url || '/notifications';
   event.waitUntil(self.clients.openWindow(targetUrl));
 });

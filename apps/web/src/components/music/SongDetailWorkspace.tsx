@@ -21,6 +21,7 @@ import {
   type SongDetail,
 } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
+import { loadOfflineSnapshot } from '@/lib/offline/db';
 import { ChordChartViewer } from './ChordChartViewer';
 
 function getSafeEmbedUrl(provider: MediaProvider, url: string): string | null {
@@ -90,6 +91,19 @@ export function SongDetailWorkspace({
       setActiveKey((prev) => initialKey || (prev === 'C' ? parsed.data.defaultKey : prev));
       setEditChordPro(parsed.data.chordproContent);
       setEditTitle(parsed.data.title);
+    } catch {
+      const cached = await loadOfflineSnapshot();
+      const cachedSong = cached?.songs.find((s) => s.id === songId);
+      if (cachedSong) {
+        setSong(cachedSong);
+        setActiveKey(initialKey || cachedSong.defaultKey);
+        setEditChordPro(cachedSong.chordproContent);
+        setEditTitle(cachedSong.title);
+        setNotice({
+          type: 'success',
+          text: 'Loaded chord chart from offline cache.',
+        });
+      }
     } finally {
       setLoading(false);
     }

@@ -8,6 +8,7 @@ import {
   type ServiceSummary,
 } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
+import { loadOfflineSnapshot } from '@/lib/offline/db';
 import { ShareLineupButton } from './ShareLineupModal';
 
 export function ServicesWorkspace() {
@@ -43,7 +44,16 @@ export function ServicesWorkspace() {
       const parsed = servicesListResponseSchema.parse(await res.json());
       setServices(parsed.data);
     } catch {
-      setNotice({ type: 'error', text: 'Failed to load services.' });
+      const cached = await loadOfflineSnapshot();
+      if (cached) {
+        setServices(cached.services.map((d) => d.service));
+        setNotice({
+          type: 'success',
+          text: 'Loaded services from offline cache.',
+        });
+      } else {
+        setNotice({ type: 'error', text: 'Failed to load services.' });
+      }
     } finally {
       setLoading(false);
     }

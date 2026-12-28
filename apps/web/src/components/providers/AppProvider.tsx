@@ -11,11 +11,15 @@ import {
 } from 'react';
 import {
   meResponseSchema,
+  notificationsListResponseSchema,
+  offlineSnapshotResponseSchema,
   type DemoPersona,
   type MeData,
+  type OfflineSnapshotData,
   type RbacActor,
   type ThemePreference,
 } from '@paw/shared';
+import { loadOfflineSnapshot, saveOfflineSnapshot } from '@/lib/offline/db';
 
 const THEME_STORAGE_KEY = 'paw_theme';
 const DEMO_COOKIE_NAME = 'paw_demo_persona';
@@ -26,9 +30,15 @@ interface AppContextValue {
   loading: boolean;
   error: string | null;
   theme: ThemePreference;
+  isOnline: boolean;
+  unreadCount: number;
+  lastSyncedAt: string | null;
+  syncingOffline: boolean;
   toggleTheme: () => void;
   switchDemoPersona: (persona: DemoPersona) => Promise<void>;
   refreshMe: () => Promise<void>;
+  refreshUnreadCount: () => Promise<void>;
+  syncOfflineSnapshot: () => Promise<OfflineSnapshotData | null>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -47,6 +57,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState<ThemePreference>('dark');
+  const [isOnline, setIsOnline] = useState(true);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncingOffline, setSyncingOffline] = useState(false);
+
+  const refreshUnreadCount = useCallback(async () => {
+    try {
+      const res = await fetch('/api/v1/notifications?unreadOnly=true', {
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const parsed = notificationsListResponseSchema.parse(await res.json());
+      setUnreadCount(parsed.data.unreadCount);
+    } catch {
+      // Ignore when offline
+    }
+  }, []);
+
+  const syncOfflineSnapshot = useCallback(async () => {
+    setSyncingOffline(true);
+    try {
+      const res = await fetch('/api/v1/offline/upcoming?days=14', {
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+      const parsed = offlineSnapshotResponseSchema.parse(await res.json());
+      await saveOfflineSnapshot(parsed.data);
+      setLastSyncedAt(parsed.data.syncedAt);
+      return parsed.data;
+    } catch {
+      const cached = await loadOfflineSnapshot();
+      if (cached) setLastSyncedAt(cached.syncedAt);
+      return cached;
+    } finally {
+      setSyncingOffline(false);
+    }
+  }, []);
 
   const fetchMe = useCallback(async () => {
     setLoading(true);
@@ -56,19 +103,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const json: unknown = await response.json();
       if (!response.ok) {
         setMe(null);
+        setUnreadCount(0);
         setError('Sign in required to access ministry workspace.');
         return;
       }
       const parsed = meResponseSchema.parse(json);
       setMe(parsed.data);
+      if (parsed.data.profile.status === 'active') {
+        void refreshUnreadCount();
+        void syncOfflineSnapshot();
+      } else {
+        setUnreadCount(0);
+      }
     } catch {
-      setError('Unable to load account profile.');
+      setError('Unable to load account profile (you may be offline).');
+      const cached = await loadOfflineSnapshot();
+      if (cached) setLastSyncedAt(cached.syncedAt);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshUnreadCount, syncOfflineSnapshot]);
 
   useEffect(() => {
+    setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
       const initial: ThemePreference = saved === 'light' ? 'light' : 'dark';
@@ -77,7 +139,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       applyThemeClass('dark');
     }
+
     void fetchMe();
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
   }, [fetchMe]);
 
   useEffect(() => {
@@ -93,7 +160,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         localStorage.setItem(THEME_STORAGE_KEY, next);
       } catch {
-        // Ignore storage errors in private browsing
+        // Ignore storage errors
       }
       if (me?.profile.status === 'active') {
         void fetch('/api/v1/me/preferences', {
@@ -132,11 +199,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       theme,
+      isOnline,
+      unreadCount,
+      lastSyncedAt,
+      syncingOffline,
       toggleTheme,
       switchDemoPersona,
       refreshMe: fetchMe,
+      refreshUnreadCount,
+      syncOfflineSnapshot,
     }),
-    [me, actor, loading, error, theme, toggleTheme, switchDemoPersona, fetchMe],
+    [
+      me,
+      actor,
+      loading,
+      error,
+      theme,
+      isOnline,
+      unreadCount,
+      lastSyncedAt,
+      syncingOffline,
+      toggleTheme,
+      switchDemoPersona,
+      fetchMe,
+      refreshUnreadCount,
+      syncOfflineSnapshot,
+    ],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

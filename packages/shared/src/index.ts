@@ -11,3 +11,4 @@ export * from './schemas/scheduling';
 export * from './schemas/swaps';
 export * from './schemas/songs';
 export * from './schemas/run-of-show';
+export * from './schemas/notifications';
