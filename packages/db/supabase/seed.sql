@@ -1,0 +1,2 @@
+-- Baseline seed placeholder for TACC Worship & Services (PAW).
+-- Preloaded teams, 17 default positions, 3 service templates, and demo data are added in Slice 0/1.

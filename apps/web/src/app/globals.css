@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+:root {
+  --tacc-charcoal: #121214;
+  --tacc-surface: #1a1a1e;
+  --tacc-border: #2b2b31;
+  --tacc-offwhite: #f4f4f6;
+  --tacc-red: #e52521;
+  --tacc-orange: #f15a24;
+  --tacc-amber: #fbb03b;
+  --tacc-gradient-flame: linear-gradient(
+    135deg,
+    #e52521 0%,
+    #f15a24 55%,
+    #fbb03b 100%
+  );
+  --font-display: 'Montserrat', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background-color: var(--tacc-charcoal);
+  color: var(--tacc-offwhite);
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+}

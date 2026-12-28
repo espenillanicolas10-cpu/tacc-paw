@@ -1,0 +1,10 @@
+{
+  "name": "TACC Worship & Services",
+  "short_name": "PAW",
+  "description": "Scheduling, Run-of-Show, and Music & Rehearsal Hub for TACC Worship & Services ministry.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#121214",
+  "theme_color": "#121214",
+  "icons": []
+}
