@@ -9,6 +9,8 @@ import {
   type InvitePreview,
   type InviteStatus,
   type MeData,
+  type MediaCategory,
+  type MediaProvider,
   type MemberDirectoryItem,
   type MemberPositionSummary,
   type MembersQuery,
@@ -113,6 +115,35 @@ export interface DemoSwapRecord {
   updatedAt: string;
 }
 
+export interface DemoSongRecord {
+  id: string;
+  title: string;
+  artist: string | null;
+  defaultKey: string;
+  bpm: number | null;
+  timeSignature: string;
+  ccliNumber: string | null;
+  tags: string[];
+  chordproContent: string;
+  pdfStoragePath: string | null;
+  notes: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DemoSongMediaRecord {
+  id: string;
+  songId: string;
+  provider: MediaProvider;
+  category: MediaCategory;
+  label: string;
+  url: string;
+  notes: string | null;
+  sortOrder: number;
+  createdAt: string;
+}
+
 export interface DemoStoreState {
   teams: DemoTeamRecord[];
   positions: Position[];
@@ -123,6 +154,8 @@ export interface DemoStoreState {
   assignments: DemoAssignmentRecord[];
   blockouts: DemoBlockoutRecord[];
   swaps: DemoSwapRecord[];
+  songs: DemoSongRecord[];
+  songMediaLinks: DemoSongMediaRecord[];
 }
 
 const TEAM_IDS = {
@@ -618,6 +651,135 @@ function createInitialSwaps(): DemoSwapRecord[] {
   ];
 }
 
+function createInitialSongs(): DemoSongRecord[] {
+  return [
+    {
+      id: '40000000-0000-4000-8000-000000000001',
+      title: 'Flame of Your Grace',
+      artist: 'TACC Worship (Sample)',
+      defaultKey: 'G',
+      bpm: 126,
+      timeSignature: '4/4',
+      ccliNumber: null,
+      tags: ['praise', 'upbeat', 'opener'],
+      chordproContent: `{title: Flame of Your Grace}
+{key: G}
+{bpm: 126}
+
+[Verse 1]
+[G]We gather here with [D/F#]open hearts
+[Em7]Ready for Your [C]light to shine
+[G]Your presence fills this [D/F#]sanctuary
+[Em7]Renewing every [C]heart and mind
+
+[Chorus]
+[G]Light the fire [D]deep within us
+[Em7]Lead us forward [C]by Your grace
+[G]Every voice will [D]rise together
+[Em7]Singing praise a[C]cross this place`,
+      pdfStoragePath: 'chord-pdfs/40000000-0000-4000-8000-000000000001/flame-lead-sheet.pdf',
+      notes: 'Sample starter song for ChordPro transposition and Presentor lyrics copy.',
+      createdBy: '20000000-0000-4000-8000-000000000002',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '40000000-0000-4000-8000-000000000002',
+      title: 'Steady Anchor',
+      artist: 'TACC Worship (Sample)',
+      defaultKey: 'D',
+      bpm: 72,
+      timeSignature: '4/4',
+      ccliNumber: null,
+      tags: ['worship', 'reflection', 'communion'],
+      chordproContent: `{title: Steady Anchor}
+{key: D}
+{bpm: 72}
+
+[Verse 1]
+[D]Through every storm You [A/C#]hold me fast
+[Bm7]My peace is anchored [G]in Your love
+[D]When shadows rise I [A/C#]lift my eyes
+[Bm7]To find my strength in [G]You alone
+
+[Chorus]
+[G]You are [D]faithful, [A]You are [Bm7]good
+[G]My steady [D]anchor [A]evermore`,
+      pdfStoragePath: null,
+      notes: 'Ideal for communion and ministry response moments.',
+      createdBy: '20000000-0000-4000-8000-000000000002',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '40000000-0000-4000-8000-000000000003',
+      title: 'Rise and Praise',
+      artist: 'TACC Worship (Sample)',
+      defaultKey: 'A',
+      bpm: 132,
+      timeSignature: '4/4',
+      ccliNumber: null,
+      tags: ['praise', 'dance', 'youth'],
+      chordproContent: `{title: Rise and Praise}
+{key: A}
+{bpm: 132}
+
+[Verse 1]
+[A]Lift your voice a[E/G#]cross this room
+[F#m7]Joy has come and [D]fear is gone
+[A]Every step we [E/G#]move in faith
+[F#m7]Dancing in the [D]rising dawn
+
+[Chorus]
+[A]Rise and praise the [E]Living King
+[F#m7]Every heart and [D]soul will sing`,
+      pdfStoragePath: null,
+      notes: 'Includes sample dance choreography reference link.',
+      createdBy: '20000000-0000-4000-8000-000000000002',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+  ];
+}
+
+function createInitialSongMedia(): DemoSongMediaRecord[] {
+  return [
+    {
+      id: '41000000-0000-4000-8000-000000000001',
+      songId: '40000000-0000-4000-8000-000000000001',
+      provider: 'youtube',
+      category: 'rehearsal_audio',
+      label: 'Rehearsal Guide Video (Sample)',
+      url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+      notes: 'Replace with Sunday rehearsal recording',
+      sortOrder: 1,
+      createdAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '41000000-0000-4000-8000-000000000002',
+      songId: '40000000-0000-4000-8000-000000000002',
+      provider: 'spotify',
+      category: 'reference_track',
+      label: 'Reference Track (Sample)',
+      url: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+      notes: 'Replace with preferred worship recording',
+      sortOrder: 1,
+      createdAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '41000000-0000-4000-8000-000000000003',
+      songId: '40000000-0000-4000-8000-000000000003',
+      provider: 'google_drive',
+      category: 'dance_choreo',
+      label: 'Dance Choreography Breakdown (Sample)',
+      url: 'https://drive.google.com/drive/folders/sample-choreo',
+      notes: 'Choreo Lead breakdown for Youth Night',
+      sortOrder: 1,
+      createdAt: SEED_TIMESTAMP,
+    },
+  ];
+}
+
 function createInitialState(): DemoStoreState {
   return {
     teams: createInitialTeams(),
@@ -636,6 +798,8 @@ function createInitialState(): DemoStoreState {
     assignments: createInitialAssignments(),
     blockouts: createInitialBlockouts(),
     swaps: createInitialSwaps(),
+    songs: createInitialSongs(),
+    songMediaLinks: createInitialSongMedia(),
   };
 }
 

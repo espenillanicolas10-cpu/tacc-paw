@@ -8,3 +8,4 @@ export * from './schemas/health';
 export * from './schemas/teams';
 export * from './schemas/scheduling';
 export * from './schemas/swaps';
+export * from './schemas/songs';
