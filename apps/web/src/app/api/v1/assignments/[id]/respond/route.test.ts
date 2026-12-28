@@ -99,4 +99,58 @@ describe('POST /api/v1/assignments/[id]/respond integration', () => {
       'FORBIDDEN_ROLE',
     );
   });
+
+  it('rejects responding while a swap request is open (409)', async () => {
+    const SWAP_OPEN_ASSIGNMENT = '70000000-0000-4000-8000-000000000006';
+    const res = await POST(
+      new Request(
+        `http://localhost/api/v1/assignments/${SWAP_OPEN_ASSIGNMENT}/respond`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-paw-demo-persona': 'production_lead',
+          },
+          body: JSON.stringify({ status: 'confirmed' }),
+        },
+      ),
+      { params: Promise.resolve({ id: SWAP_OPEN_ASSIGNMENT }) },
+    );
+    // Non-owner hits 403 first; verify via demo store helper or directly on Caleb's open swap
+    expect(res.status).toBe(403);
+
+    const { POST: createSwap } = await import('@/app/api/v1/swaps/route');
+    await createSwap(
+      new Request('http://localhost/api/v1/swaps', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'member',
+        },
+        body: JSON.stringify({
+          assignmentId: CALEB_ASSIGNMENT_ID,
+          targetProfileId: '20000000-0000-4000-8000-000000000002',
+        }),
+      }),
+    );
+
+    const midSwapRes = await POST(
+      new Request(
+        `http://localhost/api/v1/assignments/${CALEB_ASSIGNMENT_ID}/respond`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-paw-demo-persona': 'member',
+          },
+          body: JSON.stringify({ status: 'confirmed' }),
+        },
+      ),
+      { params: Promise.resolve({ id: CALEB_ASSIGNMENT_ID }) },
+    );
+    expect(midSwapRes.status).toBe(409);
+    expect(apiErrorResponseSchema.parse(await midSwapRes.json()).error.code).toBe(
+      'INVALID_STATE_TRANSITION',
+    );
+  });
 });

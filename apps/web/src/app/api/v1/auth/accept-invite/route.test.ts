@@ -74,4 +74,27 @@ describe('/api/v1/auth/accept-invite integration', () => {
     );
     expect(unauthRes.status).toBe(401);
   });
+
+  it('rate limits unauthenticated invite previews with 429', async () => {
+    for (let i = 0; i < 20; i += 1) {
+      const ok = await GET(
+        new Request(
+          'http://localhost/api/v1/auth/accept-invite?token=paw_demo_welcome_2026',
+          { headers: { 'x-forwarded-for': '203.0.113.10' } },
+        ),
+      );
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await GET(
+      new Request(
+        'http://localhost/api/v1/auth/accept-invite?token=paw_demo_welcome_2026',
+        { headers: { 'x-forwarded-for': '203.0.113.10' } },
+      ),
+    );
+    expect(limited.status).toBe(429);
+    expect(apiErrorResponseSchema.parse(await limited.json()).error.code).toBe(
+      'RATE_LIMITED',
+    );
+  });
 });

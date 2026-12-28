@@ -81,7 +81,7 @@ const EXPECTED_DEFAULT_POSITIONS = [
 ];
 
 describe('@paw/db migrations & seed', () => {
-  it('contains sequential NNNN_snake_case.sql migrations 0000..0005', () => {
+  it('contains sequential NNNN_snake_case.sql migrations 0000..0006', () => {
     expect(existsSync(migrationsDir)).toBe(true);
 
     const files = readdirSync(migrationsDir)
@@ -95,7 +95,22 @@ describe('@paw/db migrations & seed', () => {
       '0003_songs_and_run_of_show.sql',
       '0004_notifications_and_indexes.sql',
       '0005_rls_policies.sql',
+      '0006_harden_rls_and_column_guards.sql',
     ]);
+  });
+
+  it('hardens RLS policies, column guards, invite team scope, and deferrable ROS ordering in 0006', () => {
+    const sql = readFileSync(
+      resolve(migrationsDir, '0006_harden_rls_and_column_guards.sql'),
+      'utf8',
+    );
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS led_team_ids uuid[]');
+    expect(sql).toContain('trg_guard_profiles_update');
+    expect(sql).toContain('trg_guard_assignments_update');
+    expect(sql).toContain('trg_guard_swaps_update');
+    expect(sql).toContain('trg_guard_ros_cue_columns');
+    expect(sql).toContain("status IN ('published', 'completed')");
+    expect(sql).toContain('DEFERRABLE INITIALLY DEFERRED');
   });
 
   it('defines all 10 enums, 17 tables, 17 indexes, and RLS enablement', () => {

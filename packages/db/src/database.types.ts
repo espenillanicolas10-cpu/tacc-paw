@@ -75,6 +75,7 @@ export interface Database {
         token: string;
         email: string | null;
         assigned_role: Database['public']['Enums']['ministry_role'];
+        led_team_ids: string[];
         notes: string | null;
         created_by: string;
         expires_at: string;

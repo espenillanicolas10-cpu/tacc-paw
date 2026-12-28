@@ -200,4 +200,13 @@ describe('@paw/shared RBAC permission matrix', () => {
       can(adminUser, 'swap:peer_respond', { targetProfileId: memberUser.id }),
     ).toBe(false);
   });
+
+  it('fails closed when ownerId or targetProfileId is omitted on own/target actions', () => {
+    expect(can(memberUser, 'assignment:respond')).toBe(false);
+    expect(can(adminUser, 'assignment:respond')).toBe(false);
+    expect(can(memberUser, 'blockout:delete')).toBe(false);
+    expect(can(memberUser, 'swap:peer_respond')).toBe(false);
+    expect(can(memberUser, 'swap:create')).toBe(false);
+    expect(can(memberUser, 'me:update')).toBe(false);
+  });
 });

@@ -8,6 +8,7 @@ import {
   type ApiErrorDetail,
   type ApiMeta,
 } from '@paw/shared';
+import { ApiHttpError } from './errors';
 
 export function resolveRequestId(request?: Request): string {
   const incoming = request?.headers.get('x-request-id')?.trim();
@@ -27,8 +28,23 @@ export function jsonSuccess<T>(
   },
 ) {
   const requestId = init?.requestId ?? resolveRequestId();
-  const validated = schema.parse(data);
-  const body = createSuccessEnvelope(validated, {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'response_schema_mismatch',
+        requestId,
+        issues: parsed.error.issues,
+      }),
+    );
+    throw new ApiHttpError(
+      500,
+      'INTERNAL_ERROR',
+      'Internal response serialization error.',
+    );
+  }
+  const body = createSuccessEnvelope(parsed.data, {
     ...init?.meta,
     requestId,
   });

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   computeTimelineTimestamps,
   createTemplateRequestSchema,
+  dateStringSchema,
   formatDurationLabel,
+  timeStringSchema,
   updateRunOfShowItemRequestSchema,
 } from '../index';
 
@@ -42,5 +44,12 @@ describe('@paw/shared timeline & run-of-show schemas', () => {
       createTemplateRequestSchema.safeParse({ name: 'Empty', items: [] })
         .success,
     ).toBe(false);
+
+    expect(dateStringSchema.safeParse('2028-02-29').success).toBe(true);
+    expect(dateStringSchema.safeParse('2027-02-30').success).toBe(false);
+    expect(dateStringSchema.safeParse('2027-99-99').success).toBe(false);
+    expect(timeStringSchema.safeParse('23:59').success).toBe(true);
+    expect(timeStringSchema.safeParse('25:00').success).toBe(false);
+    expect(timeStringSchema.safeParse('99:99').success).toBe(false);
   });
 });

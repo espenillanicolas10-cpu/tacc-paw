@@ -2,6 +2,7 @@ import {
   pdfUploadUrlDataSchema,
   pdfUploadUrlRequestSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -22,9 +23,10 @@ export async function POST(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const songId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = pdfUploadUrlRequestSchema.parse(body);
-    const data = createDemoPdfUploadUrl(id, session.actor, input);
+    const data = createDemoPdfUploadUrl(songId, session.actor, input);
 
     return jsonSuccess(data, pdfUploadUrlDataSchema, { requestId });
   } catch (error) {

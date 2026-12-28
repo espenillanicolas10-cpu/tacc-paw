@@ -68,4 +68,42 @@ describe('GET /api/v1/offline/upcoming integration', () => {
       'UNAUTHENTICATED',
     );
   });
+
+  it('filters services to the requested [today, today + days] window (M2)', async () => {
+    const { getInternalDemoStore } = await import('@/lib/demo/store');
+    const farFuture = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const pastDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const store = getInternalDemoStore();
+    store.services.push(
+      {
+        ...store.services[0]!,
+        id: '60000000-0000-4000-8000-000000000098',
+        title: 'Far Future Service',
+        serviceDate: farFuture,
+        status: 'published',
+      },
+      {
+        ...store.services[0]!,
+        id: '60000000-0000-4000-8000-000000000099',
+        title: 'Past Service',
+        serviceDate: pastDate,
+        status: 'published',
+      },
+    );
+
+    const res = await GET(
+      new Request('http://localhost/api/v1/offline/upcoming?days=14', {
+        headers: { 'x-paw-demo-persona': 'admin' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const bundle = offlineSnapshotResponseSchema.parse(await res.json());
+    const titles = bundle.data.services.map((s) => s.service.title);
+    expect(titles).not.toContain('Far Future Service');
+    expect(titles).not.toContain('Past Service');
+  });
 });

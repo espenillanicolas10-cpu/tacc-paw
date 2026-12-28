@@ -1,4 +1,5 @@
 import { pdfDownloadUrlDataSchema } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -19,7 +20,7 @@ export async function GET(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
-    const data = getDemoPdfDownloadUrl(id);
+    const data = getDemoPdfDownloadUrl(parseUuidParam(id));
 
     return jsonSuccess(data, pdfDownloadUrlDataSchema, { requestId });
   } catch (error) {

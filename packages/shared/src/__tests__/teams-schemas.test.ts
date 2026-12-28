@@ -61,6 +61,22 @@ describe('@paw/shared teams, members & invite schemas', () => {
     expect(
       createInviteRequestSchema.safeParse({ expiresInDays: 31 }).success,
     ).toBe(false);
+    expect(
+      createInviteRequestSchema.safeParse({ assignedRole: 'team_lead' })
+        .success,
+    ).toBe(false);
+    expect(
+      createInviteRequestSchema.safeParse({
+        assignedRole: 'team_lead',
+        ledTeamIds: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      createInviteRequestSchema.safeParse({
+        assignedRole: 'team_lead',
+        ledTeamIds: [TEAM_MUSIC],
+      }).success,
+    ).toBe(true);
   });
 
   it('validates member directory query parameters', () => {
@@ -74,6 +90,8 @@ describe('@paw/shared teams, members & invite schemas', () => {
       status: 'active',
       teamId: TEAM_MUSIC,
       q: 'Hannah',
+      page: 1,
+      pageSize: 50,
     });
 
     expect(

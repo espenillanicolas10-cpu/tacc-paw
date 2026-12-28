@@ -2,6 +2,7 @@ import {
   leadReviewSwapRequestSchema,
   swapRequestSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -22,9 +23,10 @@ export async function POST(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const swapId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = leadReviewSwapRequestSchema.parse(body);
-    const updated = leadReviewDemoSwap(id, session.actor, input);
+    const updated = leadReviewDemoSwap(swapId, session.actor, input);
 
     return jsonSuccess(updated, swapRequestSchema, { requestId });
   } catch (error) {

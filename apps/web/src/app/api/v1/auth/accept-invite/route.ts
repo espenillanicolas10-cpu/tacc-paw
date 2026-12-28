@@ -4,6 +4,7 @@ import {
   memberDirectoryItemSchema,
 } from '@paw/shared';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
+import { enforceRateLimit, getClientIpKey } from '@/lib/api/rate-limit';
 import {
   ApiHttpError,
   handleRouteError,
@@ -16,6 +17,10 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
+    enforceRateLimit(`invite-preview:${getClientIpKey(request)}`, {
+      limit: 20,
+      windowMs: 60_000,
+    });
     const url = new URL(request.url);
     const token = url.searchParams.get('token')?.trim();
     if (!token || token.length < 6) {
@@ -37,6 +42,10 @@ export async function POST(request: Request): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
     const session = requireAuth(request);
+    enforceRateLimit(`invite-accept:${session.actor.id}`, {
+      limit: 10,
+      windowMs: 60_000,
+    });
     if (session.actor.status === 'suspended') {
       throw new ApiHttpError(
         403,

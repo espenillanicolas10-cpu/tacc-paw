@@ -2,8 +2,10 @@ import {
   createSongMediaRequestSchema,
   songMediaLinkSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
+  ApiHttpError,
   handleRouteError,
   requireActiveStatus,
   requireAuth,
@@ -22,9 +24,28 @@ export async function POST(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const songId = parseUuidParam(id);
     const body: unknown = await request.json();
-    const input = createSongMediaRequestSchema.parse(body);
-    const created = addDemoSongMedia(id, session.actor, input);
+    const parsed = createSongMediaRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      const hasUrlIssue = parsed.error.issues.some(
+        (issue) => issue.path[0] === 'url',
+      );
+      if (hasUrlIssue) {
+        throw new ApiHttpError(
+          422,
+          'INVALID_MEDIA_URL',
+          'Media URL must be a valid https:// link matching the selected provider.',
+          parsed.error.issues.map((issue) => ({
+            field: issue.path.join('.') || undefined,
+            code: issue.code,
+            message: issue.message,
+          })),
+        );
+      }
+      throw parsed.error;
+    }
+    const created = addDemoSongMedia(songId, session.actor, parsed.data);
 
     return jsonSuccess(created, songMediaLinkSchema, {
       status: 201,

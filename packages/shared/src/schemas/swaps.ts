@@ -60,6 +60,7 @@ export type PeerRespondSwapRequest = z.infer<
 export const leadReviewSwapRequestSchema = z.object({
   action: z.enum(['approve', 'reject']),
   leadNote: z.string().trim().max(300).nullable().optional(),
+  allowConflictOverride: z.boolean().default(false),
 });
 export type LeadReviewSwapRequest = z.infer<typeof leadReviewSwapRequestSchema>;
 

@@ -61,6 +61,42 @@ function assertCuePermissions(
   }
 }
 
+const CUE_FIELD_CHECKS = [
+  { field: 'cueMusic', action: 'run_of_show:cue_music', label: 'Music cues' },
+  { field: 'cueTech', action: 'run_of_show:cue_tech', label: 'Tech cues' },
+  {
+    field: 'cuePresentor',
+    action: 'run_of_show:cue_presentor',
+    label: 'Presentor cues',
+  },
+  { field: 'cueUsher', action: 'run_of_show:cue_usher', label: 'Usher cues' },
+] as const;
+
+function hasNonEmptyCue(value: string | null | undefined): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function assertTemplateCreateCuePermissions(
+  actor: RbacActor,
+  items: CreateTemplateRequest['items'],
+) {
+  for (const item of items) {
+    const checkInput: {
+      cueMusic?: string | null;
+      cueTech?: string | null;
+      cuePresentor?: string | null;
+      cueUsher?: string | null;
+    } = {};
+    if (hasNonEmptyCue(item.cueMusic)) checkInput.cueMusic = item.cueMusic;
+    if (hasNonEmptyCue(item.cueTech)) checkInput.cueTech = item.cueTech;
+    if (hasNonEmptyCue(item.cuePresentor)) {
+      checkInput.cuePresentor = item.cuePresentor;
+    }
+    if (hasNonEmptyCue(item.cueUsher)) checkInput.cueUsher = item.cueUsher;
+    assertCuePermissions(actor, checkInput);
+  }
+}
+
 function buildRunOfShowData(
   store: DemoStoreState,
   serviceId: string,
@@ -78,10 +114,10 @@ function buildRunOfShowData(
     })),
   );
 
+  const songsById = new Map(store.songs.map((s) => [s.id, s]));
+
   const items: RunOfShowItem[] = records.map((r, idx) => {
-    const song = r.songId
-      ? store.songs.find((s) => s.id === r.songId)
-      : undefined;
+    const song = r.songId ? songsById.get(r.songId) : undefined;
     const effectiveKey = r.songKeyOverride ?? song?.defaultKey ?? null;
     return {
       id: r.id,
@@ -148,18 +184,14 @@ export function createDemoRunOfShowItem(
     throw new ApiHttpError(404, 'NOT_FOUND', 'Linked song not found.');
   }
 
-  const nextSort =
-    Math.max(
-      0,
-      ...store.runOfShowItems
-        .filter((i) => i.serviceId === serviceId)
-        .map((i) => i.sortOrder),
-    ) + 1;
+  const existingForService = store.runOfShowItems
+    .filter((i) => i.serviceId === serviceId)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
   const created: DemoRunOfShowItemRecord = {
     id: crypto.randomUUID(),
     serviceId,
-    sortOrder: nextSort,
+    sortOrder: existingForService.length + 1,
     itemType: input.itemType,
     title: input.title,
     durationSeconds: input.durationSeconds,
@@ -171,6 +203,17 @@ export function createDemoRunOfShowItem(
     cuePresentor: input.cuePresentor ?? null,
     cueUsher: input.cueUsher ?? null,
   };
+
+  if (input.insertAt !== undefined) {
+    const targetIdx = Math.max(
+      0,
+      Math.min(existingForService.length, input.insertAt - 1),
+    );
+    existingForService.splice(targetIdx, 0, created);
+    existingForService.forEach((item, idx) => {
+      item.sortOrder = idx + 1;
+    });
+  }
   store.runOfShowItems.push(created);
 
   const data = buildRunOfShowData(store, serviceId, service.startTime);
@@ -309,8 +352,9 @@ export function reorderDemoRunOfShow(
     );
   }
 
+  const itemsById = new Map(serviceItems.map((i) => [i.id, i]));
   orderedItemIds.forEach((id, idx) => {
-    const item = serviceItems.find((i) => i.id === id);
+    const item = itemsById.get(id);
     if (item) item.sortOrder = idx + 1;
   });
 
@@ -424,6 +468,7 @@ export function createDemoTemplate(
       'Only Team Leads and Ministry Admins can create service templates.',
     );
   }
+  assertTemplateCreateCuePermissions(actor, input.items);
   const store = getInternalDemoStore();
   if (
     store.templates.some(
@@ -498,6 +543,26 @@ export function updateDemoTemplate(
   if (input.description !== undefined) tpl.description = input.description;
   if (input.defaultStart !== undefined) tpl.defaultStart = input.defaultStart;
   if (input.items !== undefined) {
+    if (actor.role !== 'ministry_admin') {
+      for (const check of CUE_FIELD_CHECKS) {
+        if (can(actor, check.action)) continue;
+        const existingValues = new Set(
+          tpl.items
+            .map((existing) => existing[check.field]?.trim() ?? '')
+            .filter((v) => v.length > 0),
+        );
+        for (const incoming of input.items) {
+          const val = incoming[check.field]?.trim() ?? '';
+          if (val.length > 0 && !existingValues.has(val)) {
+            throw new ApiHttpError(
+              403,
+              getPermissionDenialCode(actor, check.action),
+              `You do not have permission to edit ${check.label}.`,
+            );
+          }
+        }
+      }
+    }
     tpl.items = input.items.map((item, idx) => ({
       id: crypto.randomUUID(),
       templateId: id,

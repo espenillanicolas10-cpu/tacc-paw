@@ -61,4 +61,18 @@ describe('GET /api/v1/members integration', () => {
     const parsed = apiErrorResponseSchema.parse(await res.json());
     expect(parsed.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('paginates member directory results with meta', async () => {
+    const res = await GET(
+      new Request('http://localhost/api/v1/members?page=1&pageSize=3', {
+        headers: { 'x-paw-demo-persona': 'admin' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const parsed = membersListResponseSchema.parse(await res.json());
+    expect(parsed.data.items).toHaveLength(3);
+    expect(parsed.data.total).toBe(10);
+    expect(parsed.meta.page).toBe(1);
+    expect(parsed.meta.pageSize).toBe(3);
+  });
 });

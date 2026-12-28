@@ -3,6 +3,7 @@ import {
   serviceTemplateSchema,
   updateTemplateRequestSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -27,7 +28,7 @@ export async function GET(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
-    const tpl = getDemoTemplate(id);
+    const tpl = getDemoTemplate(parseUuidParam(id));
     return jsonSuccess(tpl, serviceTemplateSchema, { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);
@@ -44,9 +45,10 @@ export async function PATCH(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const templateId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = updateTemplateRequestSchema.parse(body);
-    const updated = updateDemoTemplate(id, session.actor, input);
+    const updated = updateDemoTemplate(templateId, session.actor, input);
 
     return jsonSuccess(updated, serviceTemplateSchema, { requestId });
   } catch (error) {
@@ -64,7 +66,7 @@ export async function DELETE(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
-    const deleted = deleteDemoTemplate(id, session.actor);
+    const deleted = deleteDemoTemplate(parseUuidParam(id), session.actor);
 
     return jsonSuccess(deleted, deleteResourceDataSchema, { requestId });
   } catch (error) {

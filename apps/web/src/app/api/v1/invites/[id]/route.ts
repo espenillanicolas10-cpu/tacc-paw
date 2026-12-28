@@ -1,4 +1,5 @@
 import { deleteInviteDataSchema } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   assertCan,
@@ -21,7 +22,7 @@ export async function DELETE(
     assertCan(session.actor, 'invite:manage');
 
     const { id } = await context.params;
-    const result = deleteDemoInvite(id);
+    const result = deleteDemoInvite(parseUuidParam(id));
     return jsonSuccess(result, deleteInviteDataSchema, { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);

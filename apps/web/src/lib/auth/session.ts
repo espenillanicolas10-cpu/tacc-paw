@@ -29,14 +29,25 @@ function readCookie(cookieHeader: string | null, name: string): string | null {
   for (const part of cookieHeader.split(';')) {
     const [rawKey, ...rest] = part.trim().split('=');
     if (rawKey === name) {
-      return decodeURIComponent(rest.join('='));
+      const rawValue = rest.join('=');
+      try {
+        return decodeURIComponent(rawValue);
+      } catch {
+        return rawValue;
+      }
     }
   }
   return null;
 }
 
 export function isDemoModeEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_DEMO_MODE !== 'false';
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'false') {
+    return false;
+  }
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+    return true;
+  }
+  return process.env.NODE_ENV !== 'production';
 }
 
 export function resolveSession(request: Request): ResolvedSession | null {
@@ -52,6 +63,10 @@ export function resolveSession(request: Request): ResolvedSession | null {
 
   const rawPersona = headerValue || cookieValue;
   if (rawPersona === 'anonymous') {
+    return null;
+  }
+
+  if (!rawPersona && process.env.NODE_ENV === 'production') {
     return null;
   }
 
@@ -156,6 +171,19 @@ export function handleRouteError(error: unknown, requestId: string) {
       requestId,
     });
   }
+
+  const errInfo =
+    error instanceof Error
+      ? { name: error.name, message: error.message }
+      : { name: 'UnknownError', message: String(error) };
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      event: 'unhandled_route_error',
+      requestId,
+      ...errInfo,
+    }),
+  );
 
   return jsonError(
     'INTERNAL_ERROR',

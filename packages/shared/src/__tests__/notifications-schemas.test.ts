@@ -25,6 +25,54 @@ describe('@paw/shared notifications & offline schemas', () => {
       }).success,
     ).toBe(false);
 
+    // SSRF & non-HTTPS endpoint rejection
+    const validKeys = {
+      p256dh: 'p256dh_valid_key_1234',
+      auth: 'auth_valid_key_1234',
+    };
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'http://fcm.googleapis.com/fcm/send/abc',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://localhost/push',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://169.254.169.254/latest/meta-data',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://127.0.0.1:8080/push',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://[::1]/push',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://[fc00::1]/push',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+        keys: validKeys,
+      }).success,
+    ).toBe(true);
+
     expect(
       sendServiceNotifyRequestSchema.parse({}),
     ).toEqual({

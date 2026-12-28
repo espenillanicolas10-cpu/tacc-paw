@@ -1,10 +1,10 @@
 import { healthDataSchema } from '@paw/shared';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
+import { isDemoModeEnabled } from '@/lib/auth/session';
 
 export async function handleHealthGet(request: Request): Promise<Response> {
   const requestId = resolveRequestId(request);
-  const mode =
-    process.env.NEXT_PUBLIC_DEMO_MODE === 'false' ? 'supabase' : 'demo';
+  const mode = isDemoModeEnabled() ? 'demo' : 'supabase';
 
   return jsonSuccess(
     {

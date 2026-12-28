@@ -1,4 +1,5 @@
 import { swapRequestSchema } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -19,7 +20,7 @@ export async function POST(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
-    const updated = cancelDemoSwap(id, session.actor);
+    const updated = cancelDemoSwap(parseUuidParam(id), session.actor);
 
     return jsonSuccess(updated, swapRequestSchema, { requestId });
   } catch (error) {

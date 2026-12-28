@@ -2,6 +2,7 @@ import {
   memberDirectoryItemSchema,
   updateMemberRolesRequestSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   assertCan,
@@ -24,9 +25,10 @@ export async function PATCH(
     assertCan(session.actor, 'member:manage_roles');
 
     const { id } = await context.params;
+    const memberId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = updateMemberRolesRequestSchema.parse(body);
-    const updated = updateDemoMemberRoles(id, input.role, input.ledTeamIds);
+    const updated = updateDemoMemberRoles(memberId, input.role, input.ledTeamIds);
 
     return jsonSuccess(updated, memberDirectoryItemSchema, { requestId });
   } catch (error) {

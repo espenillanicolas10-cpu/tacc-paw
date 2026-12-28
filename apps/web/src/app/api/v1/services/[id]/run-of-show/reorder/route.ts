@@ -2,6 +2,7 @@ import {
   reorderRunOfShowRequestSchema,
   runOfShowDataSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -22,10 +23,11 @@ export async function PUT(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const serviceId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = reorderRunOfShowRequestSchema.parse(body);
     const updated = reorderDemoRunOfShow(
-      id,
+      serviceId,
       session.actor,
       input.orderedItemIds,
     );

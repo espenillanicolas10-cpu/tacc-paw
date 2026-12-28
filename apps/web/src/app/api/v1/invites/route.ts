@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createInviteRequestSchema, inviteSchema } from '@paw/shared';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
+import { enforceRateLimit } from '@/lib/api/rate-limit';
 import {
   assertCan,
   handleRouteError,
@@ -31,6 +32,10 @@ export async function POST(request: Request): Promise<Response> {
     const session = requireAuth(request);
     requireActiveStatus(session.actor);
     assertCan(session.actor, 'invite:manage');
+    enforceRateLimit(`invite-create:${session.actor.id}`, {
+      limit: 20,
+      windowMs: 60_000,
+    });
 
     const body: unknown = await request.json();
     const input = createInviteRequestSchema.parse(body);

@@ -117,4 +117,27 @@ describe('Song media & PDF endpoints integration', () => {
       'FORBIDDEN_TEAM_SCOPE',
     );
   });
+
+  it('returns 422 INVALID_MEDIA_URL for http:// or mismatched provider host', async () => {
+    const res = await addMedia(
+      new Request(`http://localhost/api/v1/songs/${SONG_FLAME}/media`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({
+          provider: 'youtube',
+          label: 'Wrong host',
+          url: 'https://evil.example.com/watch?v=123',
+        }),
+      }),
+      { params: Promise.resolve({ id: SONG_FLAME }) },
+    );
+
+    expect(res.status).toBe(422);
+    expect(apiErrorResponseSchema.parse(await res.json()).error.code).toBe(
+      'INVALID_MEDIA_URL',
+    );
+  });
 });

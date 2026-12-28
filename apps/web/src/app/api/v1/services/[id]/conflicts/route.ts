@@ -1,4 +1,5 @@
 import { conflictsCheckDataSchema, conflictsQuerySchema } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   assertCan,
@@ -21,13 +22,19 @@ export async function GET(
     assertCan(session.actor, 'blockout:view_all');
 
     const { id } = await context.params;
+    const serviceId = parseUuidParam(id);
     const url = new URL(request.url);
     const query = conflictsQuerySchema.parse({
       profileId: url.searchParams.get('profileId') ?? undefined,
       positionId: url.searchParams.get('positionId') ?? undefined,
     });
 
-    const report = checkDemoServiceConflicts(id, query.profileId);
+    const report = checkDemoServiceConflicts(
+      serviceId,
+      query.profileId,
+      session.actor,
+      query.positionId,
+    );
     return jsonSuccess(report, conflictsCheckDataSchema, { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);

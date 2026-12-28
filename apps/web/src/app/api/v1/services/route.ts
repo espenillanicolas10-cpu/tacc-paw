@@ -11,7 +11,11 @@ import {
   requireActiveStatus,
   requireAuth,
 } from '@/lib/auth/session';
-import { createDemoService, listDemoServices } from '@/lib/demo/scheduling';
+import {
+  assertCanPublishOrCancelService,
+  createDemoService,
+  listDemoServices,
+} from '@/lib/demo/scheduling';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +48,9 @@ export async function POST(request: Request): Promise<Response> {
 
     const body: unknown = await request.json();
     const input = createServiceRequestSchema.parse(body);
+    if (input.status === 'published') {
+      assertCanPublishOrCancelService(session.actor, null, 'published');
+    }
     const created = createDemoService(session.actor.id, input);
 
     return jsonSuccess(created, serviceSummarySchema, {

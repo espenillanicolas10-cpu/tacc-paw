@@ -1,4 +1,5 @@
 import { applyTemplateRequestSchema, runOfShowDataSchema } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -19,9 +20,10 @@ export async function POST(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const serviceId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = applyTemplateRequestSchema.parse(body);
-    const data = applyDemoTemplateToService(id, session.actor, input);
+    const data = applyDemoTemplateToService(serviceId, session.actor, input);
 
     return jsonSuccess(data, runOfShowDataSchema, { requestId });
   } catch (error) {

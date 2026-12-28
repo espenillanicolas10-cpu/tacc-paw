@@ -194,4 +194,78 @@ describe('Swaps 2-step workflow integration (/api/v1/swaps)', () => {
     expect(listRes.status).toBe(200);
     expect(swapsListResponseSchema.parse(await listRes.json()).data.length).toBe(1);
   });
+
+  it('blocks approving a swap if the target teammate has a blockout date unless overridden', async () => {
+    const { getInternalDemoStore } = await import('@/lib/demo/store');
+    getInternalDemoStore().blockouts.push({
+      id: '80000000-0000-4000-8000-000000000099',
+      profileId: MUSIC_LEAD_ID,
+      startDate: '2027-01-03',
+      endDate: '2027-01-03',
+      reason: 'Out of country',
+      createdAt: '2026-12-01T08:00:00.000Z',
+    });
+
+    const createRes = await POST(
+      new Request('http://localhost/api/v1/swaps', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'member',
+        },
+        body: JSON.stringify({
+          assignmentId: CALEB_ASSIGNMENT,
+          targetProfileId: MUSIC_LEAD_ID,
+        }),
+      }),
+    );
+    const created = swapResponseSchema.parse(await createRes.json());
+
+    await peerRespond(
+      new Request(`http://localhost/api/v1/swaps/${created.data.id}/peer-respond`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({ action: 'accept' }),
+      }),
+      { params: Promise.resolve({ id: created.data.id }) },
+    );
+
+    const blockedRes = await leadReview(
+      new Request(`http://localhost/api/v1/swaps/${created.data.id}/lead-review`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({ action: 'approve' }),
+      }),
+      { params: Promise.resolve({ id: created.data.id }) },
+    );
+    expect(blockedRes.status).toBe(409);
+    expect(apiErrorResponseSchema.parse(await blockedRes.json()).error.code).toBe(
+      'CONFLICT_BLOCKOUT_DATE',
+    );
+
+    const overrideRes = await leadReview(
+      new Request(`http://localhost/api/v1/swaps/${created.data.id}/lead-review`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({
+          action: 'approve',
+          allowConflictOverride: true,
+        }),
+      }),
+      { params: Promise.resolve({ id: created.data.id }) },
+    );
+    expect(overrideRes.status).toBe(200);
+    expect(swapResponseSchema.parse(await overrideRes.json()).data.status).toBe(
+      'approved',
+    );
+  });
 });

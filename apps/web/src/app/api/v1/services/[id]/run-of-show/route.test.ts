@@ -167,4 +167,45 @@ describe('Run-of-Show API integration', () => {
     expect(applied.data.items).toHaveLength(2);
     expect(applied.data.startTime).toBe('11:00');
   });
+
+  it('supports insertAt on POST run-of-show and validates itemId UUID', async () => {
+    const { POST: addRosItem } = await import('./route');
+    const insertRes = await addRosItem(
+      new Request(
+        `http://localhost/api/v1/services/${SVC_SUNDAY_1}/run-of-show`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-paw-demo-persona': 'admin',
+          },
+          body: JSON.stringify({
+            itemType: 'header',
+            title: 'Pre-Service Call',
+            durationSeconds: 0,
+            insertAt: 1,
+          }),
+        },
+      ),
+      { params: Promise.resolve({ id: SVC_SUNDAY_1 }) },
+    );
+    expect(insertRes.status).toBe(201);
+    expect(runOfShowItemResponseSchema.parse(await insertRes.json()).data.sortOrder).toBe(1);
+
+    const badItemRes = await patchItem(
+      new Request('http://localhost/api/v1/run-of-show/not-a-uuid', {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({ title: 'Nope' }),
+      }),
+      { params: Promise.resolve({ itemId: 'not-a-uuid' }) },
+    );
+    expect(badItemRes.status).toBe(400);
+    expect(apiErrorResponseSchema.parse(await badItemRes.json()).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+  });
 });

@@ -13,34 +13,52 @@ import {
   type SwapsQuery,
 } from '@paw/shared';
 import { ApiHttpError } from '@/lib/api/errors';
-import { getDemoServiceDetail } from './scheduling';
+import { checkDemoServiceConflicts, getDemoServiceDetail } from './scheduling';
 import {
   getInternalDemoStore,
+  type DemoAssignmentRecord,
+  type DemoServiceRecord,
   type DemoStoreState,
   type DemoSwapRecord,
+  type DemoTeamRecord,
 } from './store';
+import type { Position } from '@paw/shared';
+
+interface SwapIndexes {
+  assignmentsById: Map<string, DemoAssignmentRecord>;
+  servicesById: Map<string, DemoServiceRecord>;
+  positionsById: Map<string, Position>;
+  teamsById: Map<string, DemoTeamRecord>;
+  membersById: Map<string, DemoStoreState['members'][number]>;
+}
+
+function buildSwapIndexes(store: DemoStoreState): SwapIndexes {
+  return {
+    assignmentsById: new Map(store.assignments.map((a) => [a.id, a])),
+    servicesById: new Map(store.services.map((s) => [s.id, s])),
+    positionsById: new Map(store.positions.map((p) => [p.id, p])),
+    teamsById: new Map(store.teams.map((t) => [t.id, t])),
+    membersById: new Map(store.members.map((m) => [m.profile.id, m])),
+  };
+}
 
 function buildSwapDto(
-  store: DemoStoreState,
+  indexes: SwapIndexes,
   record: DemoSwapRecord,
 ): SwapRequest | null {
-  const assignment = store.assignments.find((a) => a.id === record.assignmentId);
+  const assignment = indexes.assignmentsById.get(record.assignmentId);
   if (!assignment) return null;
-  const service = store.services.find((s) => s.id === assignment.serviceId);
+  const service = indexes.servicesById.get(assignment.serviceId);
   if (!service) return null;
-  const position = store.positions.find((p) => p.id === assignment.positionId);
+  const position = indexes.positionsById.get(assignment.positionId);
   if (!position) return null;
-  const team = store.teams.find((t) => t.id === position.teamId);
+  const team = indexes.teamsById.get(position.teamId);
   if (!team) return null;
 
-  const requester = store.members.find(
-    (m) => m.profile.id === record.requesterId,
-  );
-  const target = store.members.find(
-    (m) => m.profile.id === record.targetProfileId,
-  );
+  const requester = indexes.membersById.get(record.requesterId);
+  const target = indexes.membersById.get(record.targetProfileId);
   const reviewer = record.leadReviewerId
-    ? store.members.find((m) => m.profile.id === record.leadReviewerId)
+    ? indexes.membersById.get(record.leadReviewerId)
     : undefined;
 
   return {
@@ -78,9 +96,10 @@ export function listDemoSwaps(
   query: SwapsQuery,
 ): SwapRequest[] {
   const store = getInternalDemoStore();
+  const indexes = buildSwapIndexes(store);
 
   return store.swaps
-    .map((record) => buildSwapDto(store, record))
+    .map((record) => buildSwapDto(indexes, record))
     .filter((dto): dto is SwapRequest => dto !== null)
     .filter((dto) => {
       if (query.status && dto.status !== query.status) return false;
@@ -182,7 +201,7 @@ export function createDemoSwap(
   assignment.status = 'swap_requested';
   assignment.updatedAt = now;
 
-  const dto = buildSwapDto(store, record);
+  const dto = buildSwapDto(buildSwapIndexes(store), record);
   if (!dto) {
     throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build swap.');
   }
@@ -234,7 +253,7 @@ export function peerRespondDemoSwap(
     }
   }
 
-  const dto = buildSwapDto(store, swap);
+  const dto = buildSwapDto(buildSwapIndexes(store), swap);
   if (!dto) {
     throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build swap.');
   }
@@ -280,6 +299,17 @@ export function leadReviewDemoSwap(
 
   const now = new Date().toISOString();
   if (input.action === 'approve') {
+    const targetMember = store.members.find(
+      (m) => m.profile.id === swap.targetProfileId,
+    );
+    if (!targetMember || targetMember.profile.status !== 'active') {
+      throw new ApiHttpError(
+        409,
+        'INVALID_STATE_TRANSITION',
+        'Target teammate is no longer active and cannot receive this assignment.',
+      );
+    }
+
     const duplicate = store.assignments.find(
       (a) =>
         a.id !== assignment.id &&
@@ -295,9 +325,32 @@ export function leadReviewDemoSwap(
       );
     }
 
+    const conflictReport = checkDemoServiceConflicts(
+      assignment.serviceId,
+      swap.targetProfileId,
+    );
+    if (conflictReport.blockouts.length > 0 && !input.allowConflictOverride) {
+      throw new ApiHttpError(
+        409,
+        'CONFLICT_BLOCKOUT_DATE',
+        `${targetMember.profile.fullName} has a blockout date covering this service.`,
+        conflictReport.warnings.map((w) => ({
+          field: 'targetProfileId',
+          code: w.code,
+          message: w.message,
+          context: {
+            canOverride: true,
+            kind: w.kind,
+            relatedId: w.relatedId,
+          },
+        })),
+      );
+    }
+
     assignment.profileId = swap.targetProfileId;
     assignment.status = 'confirmed';
     assignment.declineReason = null;
+    assignment.conflictOverride = conflictReport.hasConflicts;
     assignment.respondedAt = now;
     assignment.updatedAt = now;
     swap.status = 'approved';
@@ -312,7 +365,7 @@ export function leadReviewDemoSwap(
   swap.leadReviewedAt = now;
   swap.updatedAt = now;
 
-  const dto = buildSwapDto(store, swap);
+  const dto = buildSwapDto(buildSwapIndexes(store), swap);
   if (!dto) {
     throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build swap.');
   }
@@ -352,7 +405,7 @@ export function cancelDemoSwap(swapId: string, actor: RbacActor): SwapRequest {
     assignment.updatedAt = now;
   }
 
-  const dto = buildSwapDto(store, swap);
+  const dto = buildSwapDto(buildSwapIndexes(store), swap);
   if (!dto) {
     throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build swap.');
   }

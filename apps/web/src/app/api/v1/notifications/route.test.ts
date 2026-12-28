@@ -37,6 +37,9 @@ describe('Notifications, Push & Notify API integration', () => {
     expect(listRes.headers.get('x-request-id')).toBe('req_notif_list');
     const listBody = notificationsListResponseSchema.parse(await listRes.json());
     expect(listBody.data.unreadCount).toBe(1);
+    expect(listBody.meta.page).toBe(1);
+    expect(listBody.meta.pageSize).toBe(50);
+    expect(listBody.meta.total).toBe(1);
 
     const markRes = await markRead(
       new Request('http://localhost/api/v1/notifications/mark-read', {
@@ -148,5 +151,92 @@ describe('Notifications, Push & Notify API integration', () => {
       sent.data.recipientsCount,
     );
     expect(sent.data.deliverySummary.demoSimulated).toBe(true);
+  });
+
+  it('rejects cross-user push subscription hijack (409) and unsafe endpoints (400)', async () => {
+    const hijackEndpoint = 'https://fcm.googleapis.com/fcm/send/shared-device';
+    const first = await pushSubscribe(
+      new Request('http://localhost/api/v1/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'member',
+        },
+        body: JSON.stringify({
+          endpoint: hijackEndpoint,
+          keys: { p256dh: 'p256dh_owner_key_123', auth: 'auth_owner_key_123' },
+        }),
+      }),
+    );
+    expect(first.status).toBe(201);
+
+    const hijack = await pushSubscribe(
+      new Request('http://localhost/api/v1/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({
+          endpoint: hijackEndpoint,
+          keys: { p256dh: 'p256dh_other_key_123', auth: 'auth_other_key_123' },
+        }),
+      }),
+    );
+    expect(hijack.status).toBe(409);
+    expect(apiErrorResponseSchema.parse(await hijack.json()).error.code).toBe(
+      'CONFLICT_DUPLICATE',
+    );
+
+    const ssrf = await pushSubscribe(
+      new Request('http://localhost/api/v1/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'member',
+        },
+        body: JSON.stringify({
+          endpoint: 'https://169.254.169.254/latest/meta-data',
+          keys: { p256dh: 'p256dh_valid_key_123', auth: 'auth_valid_key_123' },
+        }),
+      }),
+    );
+    expect(ssrf.status).toBe(400);
+    expect(apiErrorResponseSchema.parse(await ssrf.json()).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+  });
+
+  it('rate limits repeated POST /services/[id]/notify bursts with 429', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      const ok = await sendNotify(
+        new Request(`http://localhost/api/v1/services/${SVC_SUNDAY_1}/notify`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-paw-demo-persona': 'music_lead',
+          },
+          body: JSON.stringify({ teamIds: [TEAM_MUSIC], channels: ['in_app'] }),
+        }),
+        { params: Promise.resolve({ id: SVC_SUNDAY_1 }) },
+      );
+      expect(ok.status).toBe(200);
+    }
+
+    const limited = await sendNotify(
+      new Request(`http://localhost/api/v1/services/${SVC_SUNDAY_1}/notify`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({ teamIds: [TEAM_MUSIC], channels: ['in_app'] }),
+      }),
+      { params: Promise.resolve({ id: SVC_SUNDAY_1 }) },
+    );
+    expect(limited.status).toBe(429);
+    expect(apiErrorResponseSchema.parse(await limited.json()).error.code).toBe(
+      'RATE_LIMITED',
+    );
   });
 });

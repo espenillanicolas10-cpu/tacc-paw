@@ -140,4 +140,67 @@ describe('Services CRUD integration (/api/v1/services)', () => {
       'VALIDATION_ERROR',
     );
   });
+
+  it('blocks a team lead from cancelling a service with other teams assigned (403)', async () => {
+    const SUNDAY_1 = '60000000-0000-4000-8000-000000000001';
+    const cancelRes = await patchService(
+      new Request(`http://localhost/api/v1/services/${SUNDAY_1}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({ status: 'cancelled' }),
+      }),
+      { params: Promise.resolve({ id: SUNDAY_1 }) },
+    );
+
+    expect(cancelRes.status).toBe(403);
+    expect(apiErrorResponseSchema.parse(await cancelRes.json()).error.code).toBe(
+      'FORBIDDEN_TEAM_SCOPE',
+    );
+  });
+
+  it('rejects non-UUID service id with 400 and seeds run-of-show when templateId is provided', async () => {
+    const badRes = await getService(
+      new Request('http://localhost/api/v1/services/not-a-uuid', {
+        headers: { 'x-paw-demo-persona': 'admin' },
+      }),
+      { params: Promise.resolve({ id: 'not-a-uuid' }) },
+    );
+    expect(badRes.status).toBe(400);
+    expect(apiErrorResponseSchema.parse(await badRes.json()).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+
+    const TPL_COMMUNION = '30000000-0000-4000-8000-000000000002';
+    const createRes = await POST(
+      new Request('http://localhost/api/v1/services', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({
+          title: 'Templated Service',
+          serviceDate: '2027-01-24',
+          startTime: '09:00',
+          templateId: TPL_COMMUNION,
+        }),
+      }),
+    );
+    expect(createRes.status).toBe(201);
+    const created = serviceSummaryResponseSchema.parse(await createRes.json());
+    expect(created.data.templateId).toBe(TPL_COMMUNION);
+
+    const { getDemoRunOfShow } = await import('@/lib/demo/run-of-show');
+    const ros = getDemoRunOfShow(created.data.id, {
+      id: '20000000-0000-4000-8000-000000000001',
+      role: 'ministry_admin',
+      status: 'active',
+      ledTeamIds: [],
+      ledTeamSlugs: [],
+    });
+    expect(ros.items).toHaveLength(2);
+  });
 });

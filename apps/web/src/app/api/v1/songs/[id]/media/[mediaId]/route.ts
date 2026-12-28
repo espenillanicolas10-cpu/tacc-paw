@@ -1,4 +1,5 @@
 import { deleteResourceDataSchema } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -19,7 +20,11 @@ export async function DELETE(
     requireActiveStatus(session.actor);
 
     const { id, mediaId } = await context.params;
-    const result = deleteDemoSongMedia(id, mediaId, session.actor);
+    const result = deleteDemoSongMedia(
+      parseUuidParam(id),
+      parseUuidParam(mediaId, 'mediaId'),
+      session.actor,
+    );
 
     return jsonSuccess(result, deleteResourceDataSchema, { requestId });
   } catch (error) {

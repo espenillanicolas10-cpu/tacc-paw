@@ -3,6 +3,7 @@ import {
   runOfShowItemSchema,
   updateRunOfShowItemRequestSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -26,9 +27,10 @@ export async function PATCH(
     requireActiveStatus(session.actor);
 
     const { itemId } = await context.params;
+    const validItemId = parseUuidParam(itemId, 'itemId');
     const body: unknown = await request.json();
     const input = updateRunOfShowItemRequestSchema.parse(body);
-    const updated = updateDemoRunOfShowItem(itemId, session.actor, input);
+    const updated = updateDemoRunOfShowItem(validItemId, session.actor, input);
 
     return jsonSuccess(updated, runOfShowItemSchema, { requestId });
   } catch (error) {
@@ -46,7 +48,10 @@ export async function DELETE(
     requireActiveStatus(session.actor);
 
     const { itemId } = await context.params;
-    const deleted = deleteDemoRunOfShowItem(itemId, session.actor);
+    const deleted = deleteDemoRunOfShowItem(
+      parseUuidParam(itemId, 'itemId'),
+      session.actor,
+    );
 
     return jsonSuccess(deleted, deleteResourceDataSchema, { requestId });
   } catch (error) {

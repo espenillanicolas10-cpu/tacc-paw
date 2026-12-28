@@ -2,6 +2,7 @@ import {
   createAssignmentRequestSchema,
   serviceAssignmentSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -22,9 +23,10 @@ export async function POST(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const serviceId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = createAssignmentRequestSchema.parse(body);
-    const created = createDemoAssignment(id, session.actor, input);
+    const created = createDemoAssignment(serviceId, session.actor, input);
 
     return jsonSuccess(created, serviceAssignmentSchema, {
       status: 201,

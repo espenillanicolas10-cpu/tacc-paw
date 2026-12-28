@@ -66,4 +66,20 @@ describe('GET /api/v1/services/[id]/conflicts integration', () => {
       'FORBIDDEN_ROLE',
     );
   });
+
+  it('enforces team scope when positionId is supplied', async () => {
+    const POS_LIGHTS = '12000000-0000-4000-8000-000000000002';
+    const res = await GET(
+      new Request(
+        `http://localhost/api/v1/services/${SVC_SUNDAY_1}/conflicts?profileId=${CALEB_ID}&positionId=${POS_LIGHTS}`,
+        { headers: { 'x-paw-demo-persona': 'music_lead' } },
+      ),
+      { params: Promise.resolve({ id: SVC_SUNDAY_1 }) },
+    );
+
+    expect(res.status).toBe(403);
+    expect(apiErrorResponseSchema.parse(await res.json()).error.code).toBe(
+      'FORBIDDEN_TEAM_SCOPE',
+    );
+  });
 });

@@ -84,4 +84,37 @@ describe('Invites CRUD integration (/api/v1/invites)', () => {
       'FORBIDDEN_ROLE',
     );
   });
+
+  it('generates high-entropy tokens and enforces ledTeamIds on team_lead invites', async () => {
+    const missingTeam = await POST(
+      new Request('http://localhost/api/v1/invites', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({ assignedRole: 'team_lead' }),
+      }),
+    );
+    expect(missingTeam.status).toBe(400);
+
+    const TEAM_MUSIC = '10000000-0000-4000-8000-000000000001';
+    const valid = await POST(
+      new Request('http://localhost/api/v1/invites', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({
+          assignedRole: 'team_lead',
+          ledTeamIds: [TEAM_MUSIC],
+        }),
+      }),
+    );
+    expect(valid.status).toBe(201);
+    const created = inviteResponseSchema.parse(await valid.json());
+    expect(created.data.token.length).toBeGreaterThanOrEqual(32);
+    expect(created.data.ledTeamIds).toEqual([TEAM_MUSIC]);
+  });
 });

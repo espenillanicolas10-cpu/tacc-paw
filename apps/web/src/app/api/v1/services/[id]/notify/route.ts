@@ -2,7 +2,9 @@ import {
   sendServiceNotifyDataSchema,
   sendServiceNotifyRequestSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
+import { enforceRateLimit } from '@/lib/api/rate-limit';
 import {
   handleRouteError,
   requireActiveStatus,
@@ -22,10 +24,15 @@ export async function POST(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const serviceId = parseUuidParam(id);
+    enforceRateLimit(`service-notify:${session.actor.id}:${serviceId}`, {
+      limit: 10,
+      windowMs: 60_000,
+    });
     const raw = await request.text();
     const body = raw.trim() ? (JSON.parse(raw) as unknown) : {};
     const input = sendServiceNotifyRequestSchema.parse(body);
-    const result = await notifyDemoServiceTeam(id, session.actor, input);
+    const result = await notifyDemoServiceTeam(serviceId, session.actor, input);
 
     return jsonSuccess(result, sendServiceNotifyDataSchema, { requestId });
   } catch (error) {

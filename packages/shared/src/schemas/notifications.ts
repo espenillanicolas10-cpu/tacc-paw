@@ -4,6 +4,9 @@ import { notificationTypeSchema } from '../enums';
 import { runOfShowDataSchema } from './run-of-show';
 import { serviceDetailSchema } from './scheduling';
 import { songDetailSchema } from './songs';
+import { isSafePushEndpointUrl } from './url';
+
+export { isSafePushEndpointUrl };
 
 export const notificationChannelSchema = z.enum(['in_app', 'push', 'email']);
 export type NotificationChannel = z.infer<typeof notificationChannelSchema>;
@@ -23,6 +26,8 @@ export type NotificationItem = z.infer<typeof notificationItemSchema>;
 
 export const notificationsQuerySchema = z.object({
   unreadOnly: z.boolean().default(false),
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(100).default(50),
 });
 export type NotificationsQuery = z.infer<typeof notificationsQuerySchema>;
 
@@ -48,8 +53,15 @@ export const markReadDataSchema = z.object({
 });
 export type MarkReadData = z.infer<typeof markReadDataSchema>;
 
+const pushEndpointUrlSchema = z
+  .string()
+  .url()
+  .refine(isSafePushEndpointUrl, {
+    message: 'Push endpoint must be a public https:// URL.',
+  });
+
 export const pushSubscribeRequestSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: pushEndpointUrlSchema,
   keys: z.object({
     p256dh: z.string().min(8),
     auth: z.string().min(8),
@@ -59,7 +71,7 @@ export const pushSubscribeRequestSchema = z.object({
 export type PushSubscribeRequest = z.infer<typeof pushSubscribeRequestSchema>;
 
 export const pushUnsubscribeRequestSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: pushEndpointUrlSchema,
 });
 export type PushUnsubscribeRequest = z.infer<
   typeof pushUnsubscribeRequestSchema

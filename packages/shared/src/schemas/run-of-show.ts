@@ -44,6 +44,7 @@ export const createRunOfShowItemRequestSchema = z.object({
   cueTech: z.string().trim().max(240).nullable().optional(),
   cuePresentor: z.string().trim().max(240).nullable().optional(),
   cueUsher: z.string().trim().max(240).nullable().optional(),
+  insertAt: z.number().int().positive().optional(),
 });
 export type CreateRunOfShowItemRequest = z.infer<
   typeof createRunOfShowItemRequestSchema

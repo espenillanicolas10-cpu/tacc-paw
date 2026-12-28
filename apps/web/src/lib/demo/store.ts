@@ -29,6 +29,7 @@ import {
   type UpdatePreferencesRequest,
 } from '@paw/shared';
 import { ApiHttpError } from '@/lib/api/errors';
+import { resetRateLimits } from '@/lib/api/rate-limit';
 
 export interface DemoTeamRecord {
   id: string;
@@ -49,6 +50,7 @@ interface DemoInviteRecord {
   token: string;
   email: string | null;
   assignedRole: MinistryRole;
+  ledTeamIds: string[];
   notes: string | null;
   createdBy: string;
   expiresAt: string;
@@ -507,6 +509,7 @@ function createInitialInvites(): DemoInviteRecord[] {
       token: 'paw_demo_welcome_2026',
       email: null,
       assignedRole: 'member',
+      ledTeamIds: [],
       notes: 'Sunday volunteer onboarding link',
       createdBy: '20000000-0000-4000-8000-000000000001',
       expiresAt: twoWeeksAhead,
@@ -519,6 +522,7 @@ function createInitialInvites(): DemoInviteRecord[] {
       token: 'paw_demo_used_2025',
       email: 'caleb.mendoza@tacc.local',
       assignedRole: 'member',
+      ledTeamIds: [],
       notes: 'Previously redeemed invite',
       createdBy: '20000000-0000-4000-8000-000000000001',
       expiresAt: oneWeekAhead,
@@ -1191,21 +1195,23 @@ export function getInternalDemoStore(): DemoStoreState {
 
 export function resetDemoStore(): void {
   globalForDemo.__pawDemoStore = createInitialState();
+  resetRateLimits();
 }
 
 function buildMemberItem(
-  store: DemoStoreState,
+  positionsById: Map<string, Position>,
+  teamsById: Map<string, DemoTeamRecord>,
   record: DemoMemberRecord,
 ): MemberDirectoryItem {
   const ledTeamSlugs = record.ledTeamIds
-    .map((teamId) => store.teams.find((t) => t.id === teamId)?.slug)
+    .map((teamId) => teamsById.get(teamId)?.slug)
     .filter((slug): slug is TeamSlug => Boolean(slug));
 
   const positions: MemberPositionSummary[] = record.positions
     .map((entry) => {
-      const pos = store.positions.find((p) => p.id === entry.positionId);
+      const pos = positionsById.get(entry.positionId);
       if (!pos) return null;
-      const team = store.teams.find((t) => t.id === pos.teamId);
+      const team = teamsById.get(pos.teamId);
       if (!team) return null;
       return {
         positionId: pos.id,
@@ -1227,6 +1233,17 @@ function buildMemberItem(
   };
 }
 
+function buildMemberItemFromStore(
+  store: DemoStoreState,
+  record: DemoMemberRecord,
+): MemberDirectoryItem {
+  return buildMemberItem(
+    new Map(store.positions.map((p) => [p.id, p])),
+    new Map(store.teams.map((t) => [t.id, t])),
+    record,
+  );
+}
+
 function computeInviteStatus(record: DemoInviteRecord): InviteStatus {
   if (record.usedAt) return 'used';
   if (new Date(record.expiresAt).getTime() <= Date.now()) return 'expired';
@@ -1243,6 +1260,7 @@ function buildInviteDto(
     token: record.token,
     email: record.email,
     assignedRole: record.assignedRole,
+    ledTeamIds: [...record.ledTeamIds],
     notes: record.notes,
     status: computeInviteStatus(record),
     inviteUrl: `/invite/${record.token}`,
@@ -1270,7 +1288,7 @@ export function getDemoPersonaMe(persona: DemoPersona): MeData {
   if (!record) {
     throw new ApiHttpError(404, 'NOT_FOUND', 'Demo persona not found.');
   }
-  const item = buildMemberItem(store, record);
+  const item = buildMemberItemFromStore(store, record);
   return {
     ...item,
     mode: 'demo',
@@ -1307,33 +1325,49 @@ export function updateDemoPreferences(
 
 export function listDemoTeams(includeArchived = false): TeamWithPositions[] {
   const store = getStore();
+  const leadsByTeamId = new Map<
+    string,
+    Array<{ id: string; fullName: string; email: string }>
+  >();
+  for (const m of store.members) {
+    if (m.profile.status !== 'active' || m.profile.role !== 'team_lead') {
+      continue;
+    }
+    const leadSummary = {
+      id: m.profile.id,
+      fullName: m.profile.fullName,
+      email: m.profile.email,
+    };
+    for (const tid of m.ledTeamIds) {
+      const bucket = leadsByTeamId.get(tid);
+      if (bucket) {
+        bucket.push(leadSummary);
+      } else {
+        leadsByTeamId.set(tid, [leadSummary]);
+      }
+    }
+  }
+
+  const positionsByTeamId = new Map<string, Position[]>();
+  for (const p of store.positions) {
+    if (!includeArchived && !p.isActive) continue;
+    const bucket = positionsByTeamId.get(p.teamId);
+    if (bucket) {
+      bucket.push({ ...p });
+    } else {
+      positionsByTeamId.set(p.teamId, [{ ...p }]);
+    }
+  }
+
   return [...store.teams]
     .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((team) => {
-      const leads = store.members
-        .filter(
-          (m) =>
-            m.profile.status === 'active' &&
-            m.profile.role === 'team_lead' &&
-            m.ledTeamIds.includes(team.id),
-        )
-        .map((m) => ({
-          id: m.profile.id,
-          fullName: m.profile.fullName,
-          email: m.profile.email,
-        }));
-
-      const positions = store.positions
-        .filter((p) => p.teamId === team.id && (includeArchived || p.isActive))
-        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
-        .map((p) => ({ ...p }));
-
-      return {
-        ...team,
-        leads,
-        positions,
-      };
-    });
+    .map((team) => ({
+      ...team,
+      leads: leadsByTeamId.get(team.id) ?? [],
+      positions: [...(positionsByTeamId.get(team.id) ?? [])].sort(
+        (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+      ),
+    }));
 }
 
 export function createDemoPosition(input: CreatePositionRequest): Position {
@@ -1429,10 +1463,12 @@ export function listDemoMembers(
   canSeeNonActive: boolean,
 ): { items: MemberDirectoryItem[]; total: number } {
   const store = getStore();
+  const positionsById = new Map(store.positions.map((p) => [p.id, p]));
+  const teamsById = new Map(store.teams.map((t) => [t.id, t]));
   const q = filters.q?.toLowerCase();
 
-  const items = store.members
-    .map((m) => buildMemberItem(store, m))
+  const filtered = store.members
+    .map((m) => buildMemberItem(positionsById, teamsById, m))
     .filter((item) => {
       if (!canSeeNonActive && item.profile.status !== 'active') {
         return false;
@@ -1461,7 +1497,11 @@ export function listDemoMembers(
     })
     .sort((a, b) => a.profile.fullName.localeCompare(b.profile.fullName));
 
-  return { items, total: items.length };
+  const start = (filters.page - 1) * filters.pageSize;
+  return {
+    items: filtered.slice(start, start + filters.pageSize),
+    total: filtered.length,
+  };
 }
 
 export function approveDemoMember(
@@ -1504,7 +1544,7 @@ export function approveDemoMember(
     updatedAt: new Date().toISOString(),
   };
 
-  return buildMemberItem(store, record);
+  return buildMemberItemFromStore(store, record);
 }
 
 export function rejectDemoMember(
@@ -1530,7 +1570,7 @@ export function rejectDemoMember(
     updatedAt: new Date().toISOString(),
   };
 
-  return buildMemberItem(store, record);
+  return buildMemberItemFromStore(store, record);
 }
 
 export function updateDemoMemberRoles(
@@ -1587,7 +1627,7 @@ export function updateDemoMemberRoles(
   };
   record.ledTeamIds = nextLedTeamIds;
 
-  return buildMemberItem(store, record);
+  return buildMemberItemFromStore(store, record);
 }
 
 export function updateDemoMemberPositions(
@@ -1605,11 +1645,19 @@ export function updateDemoMemberPositions(
   const posById = new Map(store.positions.map((p) => [p.id, p]));
 
   for (const pid of uniqueRequested) {
-    if (!posById.has(pid)) {
+    const pos = posById.get(pid);
+    if (!pos) {
       throw new ApiHttpError(
         400,
         'VALIDATION_ERROR',
         `Unknown position ID: ${pid}`,
+      );
+    }
+    if (!pos.isActive) {
+      throw new ApiHttpError(
+        400,
+        'VALIDATION_ERROR',
+        `Position "${pos.name}" is archived and cannot be assigned.`,
       );
     }
   }
@@ -1672,6 +1720,32 @@ export function updateDemoMemberPositions(
   }
 
   const prevPrimary = record.positions.find((p) => p.isPrimary)?.positionId;
+  if (actor.role === 'team_lead' && input.primaryPositionId) {
+    const requestedPrimary = posById.get(input.primaryPositionId);
+    if (
+      !requestedPrimary ||
+      !actor.ledTeamIds.includes(requestedPrimary.teamId)
+    ) {
+      throw new ApiHttpError(
+        403,
+        'FORBIDDEN_TEAM_SCOPE',
+        'Team Leads can only set a primary position belonging to their own team.',
+      );
+    }
+    const prevPrimaryPos = prevPrimary ? posById.get(prevPrimary) : undefined;
+    if (
+      prevPrimaryPos &&
+      prevPrimary !== input.primaryPositionId &&
+      !actor.ledTeamIds.includes(prevPrimaryPos.teamId)
+    ) {
+      throw new ApiHttpError(
+        403,
+        'FORBIDDEN_TEAM_SCOPE',
+        'Only Ministry Admins can replace a primary position belonging to another team.',
+      );
+    }
+  }
+
   const primaryId =
     input.primaryPositionId && finalPositionIds.includes(input.primaryPositionId)
       ? input.primaryPositionId
@@ -1688,7 +1762,7 @@ export function updateDemoMemberPositions(
     updatedAt: new Date().toISOString(),
   };
 
-  return buildMemberItem(store, record);
+  return buildMemberItemFromStore(store, record);
 }
 
 export function listDemoInvites(): Invite[] {
@@ -1707,13 +1781,32 @@ export function createDemoInvite(
   const expiresAt = new Date(
     now.getTime() + input.expiresInDays * 24 * 60 * 60 * 1000,
   );
-  const token = `paw_${crypto.randomBytes(6).toString('hex')}`;
+  let ledTeamIds: string[] = [];
+  if (input.assignedRole === 'team_lead') {
+    const uniqueTeamIds = Array.from(new Set(input.ledTeamIds ?? []));
+    if (uniqueTeamIds.length === 0) {
+      throw new ApiHttpError(
+        400,
+        'VALIDATION_ERROR',
+        'Team Lead invites require at least one assigned team.',
+      );
+    }
+    for (const tid of uniqueTeamIds) {
+      if (!store.teams.some((t) => t.id === tid)) {
+        throw new ApiHttpError(404, 'NOT_FOUND', `Team not found: ${tid}`);
+      }
+    }
+    ledTeamIds = uniqueTeamIds;
+  }
+
+  const token = `paw_${crypto.randomBytes(24).toString('base64url')}`;
 
   const created: DemoInviteRecord = {
     id: crypto.randomUUID(),
     token,
     email: input.email ?? null,
     assignedRole: input.assignedRole,
+    ledTeamIds,
     notes: input.notes ?? null,
     createdBy: actorId,
     expiresAt: expiresAt.toISOString(),
@@ -1823,8 +1916,14 @@ export function acceptDemoInvite(
     updatedAt: now,
   };
 
+  if (nextRole === 'team_lead' && invite.ledTeamIds.length > 0) {
+    member.ledTeamIds = Array.from(
+      new Set([...member.ledTeamIds, ...invite.ledTeamIds]),
+    );
+  }
+
   invite.usedBy = member.profile.id;
   invite.usedAt = now;
 
-  return buildMemberItem(store, member);
+  return buildMemberItemFromStore(store, member);
 }

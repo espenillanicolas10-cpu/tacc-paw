@@ -1,4 +1,5 @@
-import { songLyricsDataSchema } from '@paw/shared';
+import { songLyricsDataSchema, songLyricsQuerySchema } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -19,14 +20,18 @@ export async function GET(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const songId = parseUuidParam(id);
     const url = new URL(request.url);
-    const key = url.searchParams.get('key')?.trim() || undefined;
-    const includeHeaders =
-      url.searchParams.get('includeSectionHeaders') !== 'false';
+    const rawKey = url.searchParams.get('key')?.trim();
+    const query = songLyricsQuerySchema.parse({
+      key: rawKey ? rawKey : undefined,
+      includeSectionHeaders:
+        url.searchParams.get('includeSectionHeaders') !== 'false',
+    });
 
-    const lyrics = getDemoSongLyrics(id, {
-      key,
-      includeSectionHeaders: includeHeaders,
+    const lyrics = getDemoSongLyrics(songId, {
+      key: query.key,
+      includeSectionHeaders: query.includeSectionHeaders,
     });
     return jsonSuccess(lyrics, songLyricsDataSchema, { requestId });
   } catch (error) {

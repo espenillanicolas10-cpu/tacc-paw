@@ -3,6 +3,7 @@ import {
   songDetailSchema,
   updateSongRequestSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -27,7 +28,7 @@ export async function GET(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
-    const song = getDemoSongDetail(id);
+    const song = getDemoSongDetail(parseUuidParam(id));
     return jsonSuccess(song, songDetailSchema, { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);
@@ -44,9 +45,10 @@ export async function PATCH(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
+    const songId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = updateSongRequestSchema.parse(body);
-    const updated = updateDemoSong(id, session.actor, input);
+    const updated = updateDemoSong(songId, session.actor, input);
 
     return jsonSuccess(updated, songDetailSchema, { requestId });
   } catch (error) {
@@ -64,7 +66,7 @@ export async function DELETE(
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
-    const deleted = deleteDemoSong(id, session.actor);
+    const deleted = deleteDemoSong(parseUuidParam(id), session.actor);
 
     return jsonSuccess(deleted, deleteResourceDataSchema, { requestId });
   } catch (error) {

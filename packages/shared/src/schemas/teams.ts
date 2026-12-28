@@ -83,6 +83,8 @@ export const membersQuerySchema = z.object({
   teamId: z.string().uuid().optional(),
   positionId: z.string().uuid().optional(),
   q: z.string().trim().max(120).optional(),
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(100).default(50),
 });
 export type MembersQuery = z.infer<typeof membersQuerySchema>;
 
@@ -144,6 +146,7 @@ export const inviteSchema = z.object({
   token: z.string().min(6),
   email: z.string().email().nullable(),
   assignedRole: ministryRoleSchema,
+  ledTeamIds: z.array(z.string().uuid()).default([]),
   notes: z.string().nullable(),
   status: inviteStatusSchema,
   inviteUrl: z.string().min(1),
@@ -161,12 +164,23 @@ export const invitesListResponseSchema = apiSuccessSchema(
 );
 export const inviteResponseSchema = apiSuccessSchema(inviteSchema);
 
-export const createInviteRequestSchema = z.object({
-  email: z.string().trim().email().nullable().optional(),
-  assignedRole: ministryRoleSchema.default('member'),
-  expiresInDays: z.number().int().min(1).max(30).default(7),
-  notes: z.string().trim().max(240).nullable().optional(),
-});
+export const createInviteRequestSchema = z
+  .object({
+    email: z.string().trim().email().nullable().optional(),
+    assignedRole: ministryRoleSchema.default('member'),
+    ledTeamIds: z.array(z.string().uuid()).optional(),
+    expiresInDays: z.number().int().min(1).max(30).default(7),
+    notes: z.string().trim().max(240).nullable().optional(),
+  })
+  .refine(
+    (value) =>
+      value.assignedRole !== 'team_lead' ||
+      (Array.isArray(value.ledTeamIds) && value.ledTeamIds.length > 0),
+    {
+      message: 'Team Lead invites require at least one assigned team.',
+      path: ['ledTeamIds'],
+    },
+  );
 export type CreateInviteRequest = z.infer<typeof createInviteRequestSchema>;
 
 export const deleteInviteDataSchema = z.object({

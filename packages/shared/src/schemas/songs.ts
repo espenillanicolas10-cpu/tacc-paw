@@ -1,6 +1,126 @@
 import { z } from 'zod';
 import { apiSuccessSchema } from '../api-envelope';
-import { mediaCategorySchema, mediaProviderSchema } from '../enums';
+import {
+  mediaCategorySchema,
+  mediaProviderSchema,
+  type MediaProvider,
+} from '../enums';
+import { isSafePushEndpointUrl } from './url';
+
+export const musicalKeySchema = z
+  .string()
+  .trim()
+  .regex(/^[A-G](#|b)?m?$/, 'Invalid musical key.');
+
+export const songLyricsQuerySchema = z.object({
+  key: musicalKeySchema.optional(),
+  includeSectionHeaders: z.boolean().default(true),
+});
+export type SongLyricsQuery = z.infer<typeof songLyricsQuerySchema>;
+
+export const MAX_CHORDPRO_LENGTH = 100_000;
+
+export function validateChordProSyntax(content: string): {
+  valid: boolean;
+  line?: number;
+  message?: string;
+} {
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? '';
+    let inBracket = false;
+    let inBrace = false;
+
+    for (let c = 0; c < line.length; c += 1) {
+      const ch = line[c];
+      if (ch === '[') {
+        if (inBracket) {
+          return {
+            valid: false,
+            line: i + 1,
+            message: `Nested "[" bracket on line ${i + 1}.`,
+          };
+        }
+        inBracket = true;
+      } else if (ch === ']') {
+        if (!inBracket) {
+          return {
+            valid: false,
+            line: i + 1,
+            message: `Unmatched "]" bracket on line ${i + 1}.`,
+          };
+        }
+        inBracket = false;
+      } else if (ch === '{') {
+        if (inBrace) {
+          return {
+            valid: false,
+            line: i + 1,
+            message: `Nested "{" directive on line ${i + 1}.`,
+          };
+        }
+        inBrace = true;
+      } else if (ch === '}') {
+        if (!inBrace) {
+          return {
+            valid: false,
+            line: i + 1,
+            message: `Unmatched "}" directive on line ${i + 1}.`,
+          };
+        }
+        inBrace = false;
+      }
+    }
+
+    if (inBracket) {
+      return {
+        valid: false,
+        line: i + 1,
+        message: `Unclosed "[" bracket on line ${i + 1}.`,
+      };
+    }
+    if (inBrace) {
+      return {
+        valid: false,
+        line: i + 1,
+        message: `Unclosed "{" directive on line ${i + 1}.`,
+      };
+    }
+  }
+
+  return { valid: true };
+}
+
+export function isValidMediaUrlForProvider(
+  provider: MediaProvider,
+  rawUrl: string,
+): boolean {
+  if (!isSafePushEndpointUrl(rawUrl)) {
+    return false;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+  switch (provider) {
+    case 'youtube':
+      return /(^|\.)(youtube\.com|youtu\.be)$/.test(host);
+    case 'spotify':
+      return /(^|\.)spotify\.com$/.test(host);
+    case 'google_drive':
+      return /^(drive|docs)\.google\.com$/.test(host);
+    case 'pdf_upload':
+    case 'other':
+      return true;
+    default:
+      return false;
+  }
+}
 
 export const songMediaLinkSchema = z.object({
   id: z.string().uuid(),
@@ -43,6 +163,8 @@ export const songsQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   tag: z.string().trim().max(48).optional(),
   key: z.string().trim().max(6).optional(),
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(100).default(50),
 });
 export type SongsQuery = z.infer<typeof songsQuerySchema>;
 
@@ -61,7 +183,7 @@ export const createSongRequestSchema = z.object({
   timeSignature: z.string().trim().min(3).max(8).default('4/4'),
   ccliNumber: z.string().trim().max(32).nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(32)).max(12).default([]),
-  chordproContent: z.string().default(''),
+  chordproContent: z.string().max(MAX_CHORDPRO_LENGTH).default(''),
   notes: z.string().trim().max(600).nullable().optional(),
 });
 export type CreateSongRequest = z.infer<typeof createSongRequestSchema>;
@@ -75,7 +197,7 @@ export const updateSongRequestSchema = z
     timeSignature: z.string().trim().min(3).max(8).optional(),
     ccliNumber: z.string().trim().max(32).nullable().optional(),
     tags: z.array(z.string().trim().min(1).max(32)).max(12).optional(),
-    chordproContent: z.string().optional(),
+    chordproContent: z.string().max(MAX_CHORDPRO_LENGTH).optional(),
     notes: z.string().trim().max(600).nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
@@ -83,19 +205,24 @@ export const updateSongRequestSchema = z
   });
 export type UpdateSongRequest = z.infer<typeof updateSongRequestSchema>;
 
-export const createSongMediaRequestSchema = z.object({
-  provider: mediaProviderSchema,
-  category: mediaCategorySchema.default('rehearsal_audio'),
-  label: z.string().trim().min(2).max(100),
-  url: z
-    .string()
-    .trim()
-    .url()
-    .refine((value) => /^https?:\/\//i.test(value), {
-      message: 'Media URL must start with http:// or https://.',
-    }),
-  notes: z.string().trim().max(240).nullable().optional(),
-});
+export const createSongMediaRequestSchema = z
+  .object({
+    provider: mediaProviderSchema,
+    category: mediaCategorySchema.default('rehearsal_audio'),
+    label: z.string().trim().min(2).max(100),
+    url: z
+      .string()
+      .trim()
+      .url()
+      .refine((value) => /^https:\/\//i.test(value), {
+        message: 'Media URL must start with https://.',
+      }),
+    notes: z.string().trim().max(240).nullable().optional(),
+  })
+  .refine((value) => isValidMediaUrlForProvider(value.provider, value.url), {
+    message: 'Media URL does not match a valid host for the selected provider.',
+    path: ['url'],
+  });
 export type CreateSongMediaRequest = z.infer<
   typeof createSongMediaRequestSchema
 >;

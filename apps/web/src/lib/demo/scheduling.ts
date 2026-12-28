@@ -10,6 +10,7 @@ import {
   type CreateAssignmentRequest,
   type CreateBlockoutRequest,
   type CreateServiceRequest,
+  type Position,
   type RbacActor,
   type RespondAssignmentRequest,
   type ServiceAssignment,
@@ -25,38 +26,77 @@ import {
   type DemoBlockoutRecord,
   type DemoServiceRecord,
   type DemoStoreState,
+  type DemoTeamRecord,
 } from './store';
 
-function buildAssignmentDto(
+export interface SchedulingIndexes {
+  positionsById: Map<string, Position>;
+  teamsById: Map<string, DemoTeamRecord>;
+  membersById: Map<string, DemoStoreState['members'][number]>;
+  assignmentsByServiceId: Map<string, DemoAssignmentRecord[]>;
+  blockoutsByProfileId: Map<string, DemoBlockoutRecord[]>;
+}
+
+export function buildSchedulingIndexes(
   store: DemoStoreState,
+): SchedulingIndexes {
+  const positionsById = new Map(store.positions.map((p) => [p.id, p]));
+  const teamsById = new Map(store.teams.map((t) => [t.id, t]));
+  const membersById = new Map(store.members.map((m) => [m.profile.id, m]));
+
+  const assignmentsByServiceId = new Map<string, DemoAssignmentRecord[]>();
+  for (const asn of store.assignments) {
+    const bucket = assignmentsByServiceId.get(asn.serviceId);
+    if (bucket) {
+      bucket.push(asn);
+    } else {
+      assignmentsByServiceId.set(asn.serviceId, [asn]);
+    }
+  }
+
+  const blockoutsByProfileId = new Map<string, DemoBlockoutRecord[]>();
+  for (const blk of store.blockouts) {
+    const bucket = blockoutsByProfileId.get(blk.profileId);
+    if (bucket) {
+      bucket.push(blk);
+    } else {
+      blockoutsByProfileId.set(blk.profileId, [blk]);
+    }
+  }
+
+  return {
+    positionsById,
+    teamsById,
+    membersById,
+    assignmentsByServiceId,
+    blockoutsByProfileId,
+  };
+}
+
+function buildAssignmentDto(
+  indexes: SchedulingIndexes,
   service: DemoServiceRecord,
   record: DemoAssignmentRecord,
+  existingServiceAssignments: Array<{
+    id: string;
+    profileId: string;
+    status: DemoAssignmentRecord['status'];
+    positionLabel: string;
+  }>,
 ): ServiceAssignment | null {
-  const pos = store.positions.find((p) => p.id === record.positionId);
+  const pos = indexes.positionsById.get(record.positionId);
   if (!pos) return null;
-  const team = store.teams.find((t) => t.id === pos.teamId);
+  const team = indexes.teamsById.get(pos.teamId);
   if (!team) return null;
-  const member = store.members.find((m) => m.profile.id === record.profileId);
+  const member = indexes.membersById.get(record.profileId);
   if (!member) return null;
-
-  const existingServiceAssignments = store.assignments
-    .filter((a) => a.serviceId === service.id)
-    .map((a) => {
-      const p = store.positions.find((item) => item.id === a.positionId);
-      return {
-        id: a.id,
-        profileId: a.profileId,
-        status: a.status,
-        positionLabel: p ? `${p.category}: ${p.name}` : 'Unknown Position',
-      };
-    });
 
   const conflictReport = checkAssignmentConflicts({
     serviceDate: service.serviceDate,
     profileId: record.profileId,
     ignoreAssignmentId: record.id,
     existingServiceAssignments,
-    memberBlockouts: store.blockouts,
+    memberBlockouts: indexes.blockoutsByProfileId.get(record.profileId) ?? [],
   });
 
   return {
@@ -91,16 +131,32 @@ function buildCounts(assignments: ServiceAssignment[]): AssignmentCounts {
   };
 }
 
-function buildServiceSummary(
-  store: DemoStoreState,
+export function buildServiceSummaryIndexed(
+  indexes: SchedulingIndexes,
   service: DemoServiceRecord,
   actorId: string,
 ): { summary: ServiceSummary; assignments: ServiceAssignment[] } {
-  const assignments = store.assignments
-    .filter((a) => a.serviceId === service.id)
-    .map((a) => buildAssignmentDto(store, service, a))
+  const serviceRecords = indexes.assignmentsByServiceId.get(service.id) ?? [];
+  const existingServiceAssignments = serviceRecords.map((a) => {
+    const p = indexes.positionsById.get(a.positionId);
+    return {
+      id: a.id,
+      profileId: a.profileId,
+      status: a.status,
+      positionLabel: p ? `${p.category}: ${p.name}` : 'Unknown Position',
+    };
+  });
+
+  const assignments = serviceRecords
+    .map((a) =>
+      buildAssignmentDto(indexes, service, a, existingServiceAssignments),
+    )
     .filter((item): item is ServiceAssignment => item !== null)
-    .sort((a, b) => a.teamName.localeCompare(b.teamName) || a.positionName.localeCompare(b.positionName));
+    .sort(
+      (a, b) =>
+        a.teamName.localeCompare(b.teamName) ||
+        a.positionName.localeCompare(b.positionName),
+    );
 
   return {
     summary: {
@@ -131,6 +187,7 @@ export function listDemoServices(
   query: ServicesQuery,
 ): ServiceSummary[] {
   const store = getInternalDemoStore();
+  const indexes = buildSchedulingIndexes(store);
   const canSeeDrafts = actor.role !== 'member';
 
   return store.services
@@ -148,7 +205,7 @@ export function listDemoServices(
         a.serviceDate.localeCompare(b.serviceDate) ||
         a.startTime.localeCompare(b.startTime),
     )
-    .map((svc) => buildServiceSummary(store, svc, actor.id).summary);
+    .map((svc) => buildServiceSummaryIndexed(indexes, svc, actor.id).summary);
 }
 
 export function getDemoServiceDetail(
@@ -172,7 +229,12 @@ export function getDemoServiceDetail(
     );
   }
 
-  const { summary, assignments } = buildServiceSummary(store, service, actor.id);
+  const indexes = buildSchedulingIndexes(store);
+  const { summary, assignments } = buildServiceSummaryIndexed(
+    indexes,
+    service,
+    actor.id,
+  );
   const conflictsCount = assignments.filter((a) => a.conflicts.length > 0).length;
 
   return {
@@ -187,9 +249,17 @@ export function createDemoService(
   input: CreateServiceRequest,
 ): ServiceSummary {
   const store = getInternalDemoStore();
+  const template = input.templateId
+    ? store.templates.find((t) => t.id === input.templateId)
+    : undefined;
+  if (input.templateId && !template) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service template not found.');
+  }
+
   const now = new Date().toISOString();
+  const serviceId = crypto.randomUUID();
   const created: DemoServiceRecord = {
-    id: crypto.randomUUID(),
+    id: serviceId,
     title: input.title,
     serviceType: input.serviceType,
     serviceDate: input.serviceDate,
@@ -200,14 +270,42 @@ export function createDemoService(
     rehearsalNotes: input.rehearsalNotes ?? null,
     themeNotes: input.themeNotes ?? null,
     status: input.status,
-    templateId: null,
+    templateId: input.templateId ?? null,
     publishedAt: input.status === 'published' ? now : null,
     createdBy: actorId,
     createdAt: now,
     updatedAt: now,
   };
   store.services.push(created);
-  return buildServiceSummary(store, created, actorId).summary;
+
+  if (template) {
+    const sortedItems = [...template.items].sort(
+      (a, b) => a.sortOrder - b.sortOrder,
+    );
+    sortedItems.forEach((tplItem, idx) => {
+      store.runOfShowItems.push({
+        id: crypto.randomUUID(),
+        serviceId,
+        sortOrder: idx + 1,
+        itemType: tplItem.itemType,
+        title: tplItem.title,
+        durationSeconds: tplItem.durationSeconds,
+        songId: null,
+        songKeyOverride: null,
+        assigneeLabel: tplItem.assigneeLabel,
+        cueMusic: tplItem.cueMusic,
+        cueTech: tplItem.cueTech,
+        cuePresentor: tplItem.cuePresentor,
+        cueUsher: tplItem.cueUsher,
+      });
+    });
+  }
+
+  return buildServiceSummaryIndexed(
+    buildSchedulingIndexes(store),
+    created,
+    actorId,
+  ).summary;
 }
 
 export function updateDemoService(
@@ -251,7 +349,48 @@ export function updateDemoService(
   }
   service.updatedAt = now;
 
-  return buildServiceSummary(store, service, actorId).summary;
+  return buildServiceSummaryIndexed(
+    buildSchedulingIndexes(store),
+    service,
+    actorId,
+  ).summary;
+}
+
+export function assertCanPublishOrCancelService(
+  actor: RbacActor,
+  serviceId: string | null,
+  nextStatus: 'published' | 'cancelled',
+): void {
+  if (actor.role === 'ministry_admin') {
+    return;
+  }
+
+  const canPublishAnyLedTeam = actor.ledTeamIds.some((tid) =>
+    can(actor, 'service:publish', { teamId: tid }),
+  );
+  if (!canPublishAnyLedTeam) {
+    throw new ApiHttpError(
+      403,
+      actor.role === 'team_lead' ? 'FORBIDDEN_TEAM_SCOPE' : 'FORBIDDEN_ROLE',
+      `You do not have permission to mark a service as ${nextStatus}.`,
+    );
+  }
+
+  if (nextStatus === 'cancelled' && serviceId) {
+    const store = getInternalDemoStore();
+    const hasOtherTeamAssignments = store.assignments.some((a) => {
+      if (a.serviceId !== serviceId || a.status === 'declined') return false;
+      const pos = store.positions.find((p) => p.id === a.positionId);
+      return pos ? !actor.ledTeamIds.includes(pos.teamId) : false;
+    });
+    if (hasOtherTeamAssignments) {
+      throw new ApiHttpError(
+        403,
+        'FORBIDDEN_TEAM_SCOPE',
+        'Only Ministry Admins can cancel services with assignments from other teams.',
+      );
+    }
+  }
 }
 
 export function deleteDemoService(serviceId: string): {
@@ -263,19 +402,47 @@ export function deleteDemoService(serviceId: string): {
   if (idx === -1) {
     throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
   }
+  const removedAssignmentIds = new Set(
+    store.assignments
+      .filter((a) => a.serviceId === serviceId)
+      .map((a) => a.id),
+  );
   store.services.splice(idx, 1);
   store.assignments = store.assignments.filter((a) => a.serviceId !== serviceId);
+  store.runOfShowItems = store.runOfShowItems.filter(
+    (item) => item.serviceId !== serviceId,
+  );
+  store.swaps = store.swaps.filter(
+    (swap) => !removedAssignmentIds.has(swap.assignmentId),
+  );
   return { deleted: true, id: serviceId };
 }
 
 export function checkDemoServiceConflicts(
   serviceId: string,
   profileId: string,
+  actor?: RbacActor,
+  positionId?: string,
 ): ConflictsCheckData {
   const store = getInternalDemoStore();
   const service = store.services.find((s) => s.id === serviceId);
   if (!service) {
     throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
+  }
+  if (positionId) {
+    const position = store.positions.find((p) => p.id === positionId);
+    if (!position) {
+      throw new ApiHttpError(404, 'NOT_FOUND', 'Position not found.');
+    }
+    if (actor && !can(actor, 'assignment:manage', { teamId: position.teamId })) {
+      throw new ApiHttpError(
+        403,
+        getPermissionDenialCode(actor, 'assignment:manage', {
+          teamId: position.teamId,
+        }),
+        'You can only check position conflicts for your own team.',
+      );
+    }
   }
   const member = store.members.find((m) => m.profile.id === profileId);
   if (!member) {
@@ -387,7 +554,24 @@ export function createDemoAssignment(
   };
   store.assignments.push(created);
 
-  const dto = buildAssignmentDto(store, service, created);
+  const indexes = buildSchedulingIndexes(store);
+  const existingServiceAssignments = (
+    indexes.assignmentsByServiceId.get(serviceId) ?? []
+  ).map((a) => {
+    const p = indexes.positionsById.get(a.positionId);
+    return {
+      id: a.id,
+      profileId: a.profileId,
+      status: a.status,
+      positionLabel: p ? `${p.category}: ${p.name}` : 'Unknown Position',
+    };
+  });
+  const dto = buildAssignmentDto(
+    indexes,
+    service,
+    created,
+    existingServiceAssignments,
+  );
   if (!dto) {
     throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build assignment.');
   }
@@ -420,6 +604,7 @@ export function deleteDemoAssignment(
     );
   }
   store.assignments.splice(idx, 1);
+  store.swaps = store.swaps.filter((swap) => swap.assignmentId !== assignmentId);
   return { deleted: true, id: assignmentId };
 }
 
@@ -440,6 +625,13 @@ export function respondDemoAssignment(
       'Only the assigned volunteer can confirm or decline this slot.',
     );
   }
+  if (assignment.status === 'swap_requested') {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'Cannot respond to an assignment while a swap request is open. Cancel the swap first.',
+    );
+  }
 
   const now = new Date().toISOString();
   assignment.status = input.status;
@@ -452,7 +644,24 @@ export function respondDemoAssignment(
   if (!service) {
     throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
   }
-  const dto = buildAssignmentDto(store, service, assignment);
+  const indexes = buildSchedulingIndexes(store);
+  const existingServiceAssignments = (
+    indexes.assignmentsByServiceId.get(service.id) ?? []
+  ).map((a) => {
+    const p = indexes.positionsById.get(a.positionId);
+    return {
+      id: a.id,
+      profileId: a.profileId,
+      status: a.status,
+      positionLabel: p ? `${p.category}: ${p.name}` : 'Unknown Position',
+    };
+  });
+  const dto = buildAssignmentDto(
+    indexes,
+    service,
+    assignment,
+    existingServiceAssignments,
+  );
   if (!dto) {
     throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build assignment.');
   }

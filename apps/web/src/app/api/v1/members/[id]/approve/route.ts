@@ -2,6 +2,7 @@ import {
   approveMemberRequestSchema,
   memberDirectoryItemSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   assertCan,
@@ -24,10 +25,11 @@ export async function POST(
     assertCan(session.actor, 'member:approve');
 
     const { id } = await context.params;
+    const memberId = parseUuidParam(id);
     const raw = await request.text();
     const body = raw.trim() ? (JSON.parse(raw) as unknown) : {};
     const input = approveMemberRequestSchema.parse(body);
-    const updated = approveDemoMember(id, input.positionIds);
+    const updated = approveDemoMember(memberId, input.positionIds);
 
     return jsonSuccess(updated, memberDirectoryItemSchema, { requestId });
   } catch (error) {

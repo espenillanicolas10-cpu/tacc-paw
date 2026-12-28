@@ -2,6 +2,7 @@ import {
   notificationsListDataSchema,
   notificationsQuerySchema,
 } from '@paw/shared';
+import { parseOptionalPositiveIntParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -21,10 +22,19 @@ export async function GET(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const query = notificationsQuerySchema.parse({
       unreadOnly: url.searchParams.get('unreadOnly') === 'true',
+      page: parseOptionalPositiveIntParam(url.searchParams.get('page')),
+      pageSize: parseOptionalPositiveIntParam(url.searchParams.get('pageSize')),
     });
 
-    const data = listDemoNotifications(session.actor, query);
-    return jsonSuccess(data, notificationsListDataSchema, { requestId });
+    const { data, total } = listDemoNotifications(session.actor, query);
+    return jsonSuccess(data, notificationsListDataSchema, {
+      requestId,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+      },
+    });
   } catch (error) {
     return handleRouteError(error, requestId);
   }

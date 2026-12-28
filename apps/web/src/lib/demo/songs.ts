@@ -3,6 +3,7 @@ import { extractPlainLyrics } from '@paw/chord-engine';
 import {
   can,
   getPermissionDenialCode,
+  validateChordProSyntax,
   type CreateSongMediaRequest,
   type CreateSongRequest,
   type PdfDownloadUrlData,
@@ -35,10 +36,11 @@ function assertSongManage(actor: RbacActor) {
   }
 }
 
-function buildSummary(store: DemoStoreState, song: DemoSongRecord): SongSummary {
-  const mediaCount = store.songMediaLinks.filter(
-    (m) => m.songId === song.id,
-  ).length;
+function buildSummary(
+  mediaCountBySongId: Map<string, number>,
+  song: DemoSongRecord,
+): SongSummary {
+  const mediaCount = mediaCountBySongId.get(song.id) ?? 0;
   return {
     id: song.id,
     title: song.title,
@@ -73,9 +75,10 @@ function buildDetail(store: DemoStoreState, song: DemoSongRecord): SongDetail {
     .filter((m) => m.songId === song.id)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map(buildMediaDto);
+  const mediaCountMap = new Map([[song.id, mediaLinks.length]]);
 
   return {
-    ...buildSummary(store, song),
+    ...buildSummary(mediaCountMap, song),
     chordproContent: song.chordproContent,
     pdfStoragePath: song.pdfStoragePath,
     notes: song.notes,
@@ -95,7 +98,15 @@ export function listDemoSongs(query: SongsQuery): SongsListData {
     for (const t of song.tags) tagSet.add(t);
   }
 
-  const items = store.songs
+  const mediaCountBySongId = new Map<string, number>();
+  for (const media of store.songMediaLinks) {
+    mediaCountBySongId.set(
+      media.songId,
+      (mediaCountBySongId.get(media.songId) ?? 0) + 1,
+    );
+  }
+
+  const filtered = store.songs
     .filter((song) => {
       if (tag && !song.tags.some((t) => t.toLowerCase() === tag)) return false;
       if (key && song.defaultKey.toLowerCase() !== key) return false;
@@ -106,12 +117,16 @@ export function listDemoSongs(query: SongsQuery): SongsListData {
       }
       return true;
     })
-    .sort((a, b) => a.title.localeCompare(b.title))
-    .map((song) => buildSummary(store, song));
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  const start = (query.page - 1) * query.pageSize;
+  const items = filtered
+    .slice(start, start + query.pageSize)
+    .map((song) => buildSummary(mediaCountBySongId, song));
 
   return {
     items,
-    total: items.length,
+    total: filtered.length,
     availableTags: Array.from(tagSet).sort(),
   };
 }
@@ -125,11 +140,31 @@ export function getDemoSongDetail(songId: string): SongDetail {
   return buildDetail(store, song);
 }
 
+function assertValidChordPro(content: string) {
+  const syntax = validateChordProSyntax(content);
+  if (!syntax.valid) {
+    throw new ApiHttpError(
+      422,
+      'INVALID_CHORDPRO',
+      syntax.message ?? 'Invalid ChordPro syntax.',
+      [
+        {
+          field: 'chordproContent',
+          code: 'INVALID_CHORDPRO',
+          message: syntax.message ?? 'Invalid ChordPro syntax.',
+          context: syntax.line ? { line: syntax.line } : undefined,
+        },
+      ],
+    );
+  }
+}
+
 export function createDemoSong(
   actor: RbacActor,
   input: CreateSongRequest,
 ): SongDetail {
   assertSongManage(actor);
+  assertValidChordPro(input.chordproContent);
   const store = getInternalDemoStore();
   const now = new Date().toISOString();
 
@@ -176,6 +211,7 @@ export function updateDemoSong(
     song.tags = Array.from(new Set(input.tags.map((t) => t.toLowerCase())));
   }
   if (input.chordproContent !== undefined) {
+    assertValidChordPro(input.chordproContent);
     song.chordproContent = input.chordproContent;
   }
   if (input.notes !== undefined) song.notes = input.notes;
@@ -284,7 +320,24 @@ export function createDemoPdfUploadUrl(
     throw new ApiHttpError(404, 'NOT_FOUND', 'Song not found.');
   }
 
-  const safeName = input.filename.replace(/[^a-zA-Z0-9._-]/g, '-');
+  const baseName = input.filename.split(/[\\/]/).pop() ?? '';
+  if (baseName.includes('..')) {
+    throw new ApiHttpError(
+      400,
+      'VALIDATION_ERROR',
+      'Filename must not contain path traversal sequences.',
+    );
+  }
+  const safeName = baseName
+    .replace(/^\.+/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '-');
+  if (safeName.length < 5 || !safeName.toLowerCase().endsWith('.pdf')) {
+    throw new ApiHttpError(
+      400,
+      'VALIDATION_ERROR',
+      'Invalid PDF filename.',
+    );
+  }
   const storagePath = `chord-pdfs/${songId}/${safeName}`;
   song.pdfStoragePath = storagePath;
   song.updatedAt = new Date().toISOString();

@@ -102,4 +102,48 @@ describe('Templates API integration (/api/v1/templates)', () => {
     expect(adminDel.status).toBe(200);
     deleteResourceResponseSchema.parse(await adminDel.json());
   });
+
+  it('blocks team leads from writing another team cues in templates (403)', async () => {
+    const createRes = await POST(
+      new Request('http://localhost/api/v1/templates', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({
+          name: 'Cross-Team Cue Attempt',
+          items: [
+            {
+              itemType: 'segment',
+              title: 'Stage Test',
+              durationSeconds: 300,
+              cueTech: 'Should be denied',
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(createRes.status).toBe(403);
+    expect(apiErrorResponseSchema.parse(await createRes.json()).error.code).toBe(
+      'FORBIDDEN_TEAM_SCOPE',
+    );
+
+    const badUuidRes = await PATCH(
+      new Request('http://localhost/api/v1/templates/not-a-uuid', {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({ description: 'Nope' }),
+      }),
+      { params: Promise.resolve({ id: 'not-a-uuid' }) },
+    );
+    expect(badUuidRes.status).toBe(400);
+    expect(apiErrorResponseSchema.parse(await badUuidRes.json()).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+  });
 });

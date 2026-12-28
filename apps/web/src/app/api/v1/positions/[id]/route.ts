@@ -3,6 +3,7 @@ import {
   positionSchema,
   updatePositionRequestSchema,
 } from '@paw/shared';
+import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   assertCan,
@@ -25,9 +26,10 @@ export async function PATCH(
     assertCan(session.actor, 'position:manage');
 
     const { id } = await context.params;
+    const positionId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = updatePositionRequestSchema.parse(body);
-    const updated = updateDemoPosition(id, input);
+    const updated = updateDemoPosition(positionId, input);
 
     return jsonSuccess(updated, positionSchema, { requestId });
   } catch (error) {
@@ -46,7 +48,7 @@ export async function DELETE(
     assertCan(session.actor, 'position:manage');
 
     const { id } = await context.params;
-    const archived = archiveDemoPosition(id);
+    const archived = archiveDemoPosition(parseUuidParam(id));
 
     return jsonSuccess(archived, archivePositionDataSchema, { requestId });
   } catch (error) {

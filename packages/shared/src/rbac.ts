@@ -80,13 +80,12 @@ const ANY_LEAD_ACTIONS = new Set<RbacAction>([
 ]);
 
 function isOwner(actor: RbacActor, resource?: RbacResource): boolean {
-  return resource?.ownerId === undefined || resource.ownerId === actor.id;
+  return Boolean(resource?.ownerId && resource.ownerId === actor.id);
 }
 
 function isTarget(actor: RbacActor, resource?: RbacResource): boolean {
-  return (
-    resource?.targetProfileId === undefined ||
-    resource.targetProfileId === actor.id
+  return Boolean(
+    resource?.targetProfileId && resource.targetProfileId === actor.id,
   );
 }
 

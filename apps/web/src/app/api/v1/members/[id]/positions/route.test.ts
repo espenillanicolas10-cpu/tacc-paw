@@ -82,4 +82,46 @@ describe('PATCH /api/v1/members/[id]/positions integration', () => {
       'FORBIDDEN_ROLE',
     );
   });
+
+  it('rejects assigning an archived position and cross-team primaryPositionId override', async () => {
+    const { archiveDemoPosition } = await import('@/lib/demo/store');
+    archiveDemoPosition(POS_KEYS);
+
+    const archivedRes = await PATCH(
+      new Request(`http://localhost/api/v1/members/${MEMBER_CALEB}/positions`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({ positionIds: [POS_KEYS] }),
+      }),
+      { params: Promise.resolve({ id: MEMBER_CALEB }) },
+    );
+    expect(archivedRes.status).toBe(400);
+    expect(apiErrorResponseSchema.parse(await archivedRes.json()).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+
+    // Ushering Lead cannot replace Caleb's primary position (Acoustic Guitar, Music team)
+    const primaryOverride = await PATCH(
+      new Request(`http://localhost/api/v1/members/${MEMBER_CALEB}/positions`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'ushering_lead',
+        },
+        body: JSON.stringify({
+          teamId: '10000000-0000-4000-8000-000000000003',
+          positionIds: [POS_GREETER],
+          primaryPositionId: POS_GREETER,
+        }),
+      }),
+      { params: Promise.resolve({ id: MEMBER_CALEB }) },
+    );
+    expect(primaryOverride.status).toBe(403);
+    expect(
+      apiErrorResponseSchema.parse(await primaryOverride.json()).error.code,
+    ).toBe('FORBIDDEN_TEAM_SCOPE');
+  });
 });

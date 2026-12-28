@@ -133,5 +133,60 @@ describe('Songs API integration (/api/v1/songs)', () => {
     expect(parsed.data.key).toBe('A');
     expect(parsed.data.plainLyrics).not.toContain('[');
     expect(parsed.data.plainLyrics).toContain('We gather here with open hearts');
+
+    const badKeyRes = await getLyrics(
+      new Request(
+        `http://localhost/api/v1/songs/${SONG_FLAME}/lyrics?key=INVALID`,
+        { headers: { 'x-paw-demo-persona': 'member' } },
+      ),
+      { params: Promise.resolve({ id: SONG_FLAME }) },
+    );
+    expect(badKeyRes.status).toBe(400);
+    expect(apiErrorResponseSchema.parse(await badKeyRes.json()).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+  });
+
+  it('returns 400 for non-UUID id, 422 INVALID_CHORDPRO on bad syntax, and paginates songs', async () => {
+    const badUuidRes = await getSong(
+      new Request('http://localhost/api/v1/songs/not-a-uuid', {
+        headers: { 'x-paw-demo-persona': 'member' },
+      }),
+      { params: Promise.resolve({ id: 'not-a-uuid' }) },
+    );
+    expect(badUuidRes.status).toBe(400);
+    expect(apiErrorResponseSchema.parse(await badUuidRes.json()).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+
+    const badChordRes = await POST(
+      new Request('http://localhost/api/v1/songs', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({
+          title: 'Broken ChordPro',
+          chordproContent: '[Verse 1\n[G]Missing closing bracket',
+        }),
+      }),
+    );
+    expect(badChordRes.status).toBe(422);
+    expect(apiErrorResponseSchema.parse(await badChordRes.json()).error.code).toBe(
+      'INVALID_CHORDPRO',
+    );
+
+    const pageRes = await GET(
+      new Request('http://localhost/api/v1/songs?page=1&pageSize=2', {
+        headers: { 'x-paw-demo-persona': 'member' },
+      }),
+    );
+    expect(pageRes.status).toBe(200);
+    const pageBody = songsListResponseSchema.parse(await pageRes.json());
+    expect(pageBody.data.items).toHaveLength(2);
+    expect(pageBody.data.total).toBeGreaterThanOrEqual(3);
+    expect(pageBody.meta.page).toBe(1);
+    expect(pageBody.meta.pageSize).toBe(2);
   });
 });

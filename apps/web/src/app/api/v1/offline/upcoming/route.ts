@@ -2,6 +2,7 @@ import {
   offlineSnapshotDataSchema,
   offlineUpcomingQuerySchema,
 } from '@paw/shared';
+import { parseOptionalPositiveIntParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
@@ -19,9 +20,8 @@ export async function GET(request: Request): Promise<Response> {
     requireActiveStatus(session.actor);
 
     const url = new URL(request.url);
-    const daysParam = url.searchParams.get('days');
     const query = offlineUpcomingQuerySchema.parse({
-      days: daysParam ? Number(daysParam) : undefined,
+      days: parseOptionalPositiveIntParam(url.searchParams.get('days')),
     });
 
     const bundle = getDemoOfflineUpcomingBundle(session.actor, query.days);

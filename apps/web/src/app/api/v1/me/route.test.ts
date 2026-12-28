@@ -83,4 +83,56 @@ describe('GET /api/v1/me integration', () => {
     const parsed = apiErrorResponseSchema.parse(await response.json());
     expect(parsed.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('fails closed in production when NEXT_PUBLIC_DEMO_MODE is unset or persona header is omitted', async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE;
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      delete process.env.NEXT_PUBLIC_DEMO_MODE;
+
+      const unsetRes = await GET(new Request('http://localhost/api/v1/me'));
+      expect(unsetRes.status).toBe(401);
+      expect(apiErrorResponseSchema.parse(await unsetRes.json()).error.code).toBe(
+        'UNAUTHENTICATED',
+      );
+
+      process.env.NEXT_PUBLIC_DEMO_MODE = 'true';
+      const noPersonaRes = await GET(new Request('http://localhost/api/v1/me'));
+      expect(noPersonaRes.status).toBe(401);
+      expect(
+        apiErrorResponseSchema.parse(await noPersonaRes.json()).error.code,
+      ).toBe('UNAUTHENTICATED');
+
+      const explicitRes = await GET(
+        new Request('http://localhost/api/v1/me', {
+          headers: { 'x-paw-demo-persona': 'member' },
+        }),
+      );
+      expect(explicitRes.status).toBe(200);
+      expect(meResponseSchema.parse(await explicitRes.json()).data.profile.role).toBe(
+        'member',
+      );
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+      if (prevDemoMode === undefined) {
+        delete process.env.NEXT_PUBLIC_DEMO_MODE;
+      } else {
+        process.env.NEXT_PUBLIC_DEMO_MODE = prevDemoMode;
+      }
+    }
+  });
+
+  it('handles malformed percent-encoded demo persona cookie as 400 instead of 500 (M3)', async () => {
+    const response = await GET(
+      new Request('http://localhost/api/v1/me', {
+        headers: { cookie: 'paw_demo_persona=%E0%A4%A' },
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(apiErrorResponseSchema.parse(await response.json()).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+  });
 });

@@ -13,6 +13,15 @@ export interface PushSubInfo {
   endpoint: string;
 }
 
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 export function buildServiceReminderEmailHtml(input: {
   serviceTitle: string;
   serviceDate: string;
@@ -20,8 +29,12 @@ export function buildServiceReminderEmailHtml(input: {
   location: string;
   message?: string | null;
 }): string {
+  const safeTitle = escapeHtml(input.serviceTitle);
+  const safeDate = escapeHtml(input.serviceDate);
+  const safeTime = escapeHtml(input.startTime);
+  const safeLocation = escapeHtml(input.location);
   const safeMsg = input.message
-    ? `<p style="color:#d4d4d8;font-size:14px;line-height:1.5;">${input.message}</p>`
+    ? `<p style="color:#d4d4d8;font-size:14px;line-height:1.5;">${escapeHtml(input.message)}</p>`
     : '';
   return `<!doctype html>
 <html>
@@ -30,9 +43,9 @@ export function buildServiceReminderEmailHtml(input: {
       <p style="color:#fbb03b;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin:0 0 8px;">
         TACC Worship &amp; Services (PAW)
       </p>
-      <h1 style="margin:0 0 8px;font-size:20px;color:#f4f4f6;">${input.serviceTitle}</h1>
+      <h1 style="margin:0 0 8px;font-size:20px;color:#f4f4f6;">${safeTitle}</h1>
       <p style="margin:0 0 16px;font-size:13px;color:#a1a1aa;">
-        ${input.serviceDate} &middot; ${input.startTime} &middot; ${input.location}
+        ${safeDate} &middot; ${safeTime} &middot; ${safeLocation}
       </p>
       ${safeMsg}
       <p style="margin:16px 0 0;font-size:12px;color:#a1a1aa;">
@@ -81,26 +94,62 @@ export async function dispatchExternalChannels(input: {
   }
 
   // Live Resend email dispatch when API key is configured outside Demo Mode
+  let emailQueued = 0;
   if (emailRecipients.length > 0) {
-    const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || 'noreply@tacc.local';
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${resendKey}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: emailRecipients.map((r) => r.email),
-        subject: input.title,
-        html: input.emailHtml,
+    const fromEmail =
+      process.env.RESEND_FROM_EMAIL?.trim() || 'noreply@tacc.local';
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${resendKey}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: emailRecipients.map((r) => r.email),
+          subject: input.title,
+          html: input.emailHtml,
+        }),
+        signal: AbortSignal.timeout(8_000),
+      });
+
+      if (response.ok) {
+        emailQueued = emailRecipients.length;
+      } else {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            event: 'resend_dispatch_failed',
+            status: response.status,
+          }),
+        );
+      }
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          event: 'resend_dispatch_error',
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
+  }
+
+  // Web Push delivery (VAPID) is not wired for live dispatch yet; report honestly.
+  if (pushRecipients.length > 0) {
+    console.warn(
+      JSON.stringify({
+        level: 'warn',
+        event: 'web_push_dispatch_not_configured',
+        skippedCount: pushRecipients.length,
       }),
-    }).catch(() => undefined);
+    );
   }
 
   return {
-    pushQueued: pushRecipients.length,
-    emailQueued: emailRecipients.length,
+    pushQueued: 0,
+    emailQueued,
     demoSimulated: false,
   };
 }

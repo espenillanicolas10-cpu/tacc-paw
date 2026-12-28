@@ -1,4 +1,5 @@
 import { membersListDataSchema, membersQuerySchema } from '@paw/shared';
+import { parseOptionalPositiveIntParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   ApiHttpError,
@@ -22,6 +23,8 @@ export async function GET(request: Request): Promise<Response> {
       teamId: url.searchParams.get('teamId') ?? undefined,
       positionId: url.searchParams.get('positionId') ?? undefined,
       q: url.searchParams.get('q') ?? undefined,
+      page: parseOptionalPositiveIntParam(url.searchParams.get('page')),
+      pageSize: parseOptionalPositiveIntParam(url.searchParams.get('pageSize')),
     });
 
     const isAdmin = session.actor.role === 'ministry_admin';
@@ -36,7 +39,11 @@ export async function GET(request: Request): Promise<Response> {
     const result = listDemoMembers(query, isAdmin);
     return jsonSuccess(result, membersListDataSchema, {
       requestId,
-      meta: { total: result.total },
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: result.total,
+      },
     });
   } catch (error) {
     return handleRouteError(error, requestId);
