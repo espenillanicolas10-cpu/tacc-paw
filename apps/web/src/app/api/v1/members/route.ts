@@ -1,0 +1,44 @@
+import { membersListDataSchema, membersQuerySchema } from '@paw/shared';
+import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
+import {
+  ApiHttpError,
+  handleRouteError,
+  requireActiveStatus,
+  requireAuth,
+} from '@/lib/auth/session';
+import { listDemoMembers } from '@/lib/demo/store';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: Request): Promise<Response> {
+  const requestId = resolveRequestId(request);
+  try {
+    const session = requireAuth(request);
+    requireActiveStatus(session.actor);
+
+    const url = new URL(request.url);
+    const query = membersQuerySchema.parse({
+      status: url.searchParams.get('status') ?? undefined,
+      teamId: url.searchParams.get('teamId') ?? undefined,
+      positionId: url.searchParams.get('positionId') ?? undefined,
+      q: url.searchParams.get('q') ?? undefined,
+    });
+
+    const isAdmin = session.actor.role === 'ministry_admin';
+    if (!isAdmin && query.status && query.status !== 'active') {
+      throw new ApiHttpError(
+        403,
+        'FORBIDDEN_ROLE',
+        'Only Ministry Admins can view pending or suspended accounts.',
+      );
+    }
+
+    const result = listDemoMembers(query, isAdmin);
+    return jsonSuccess(result, membersListDataSchema, {
+      requestId,
+      meta: { total: result.total },
+    });
+  } catch (error) {
+    return handleRouteError(error, requestId);
+  }
+}

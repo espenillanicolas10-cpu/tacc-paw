@@ -3,16 +3,17 @@ import {
   can,
   demoPersonaSchema,
   getPermissionDenialCode,
-  type ApiErrorCode,
-  type ApiErrorDetail,
   type DemoPersona,
   type MeData,
   type RbacAction,
   type RbacActor,
   type RbacResource,
 } from '@paw/shared';
+import { ApiHttpError } from '@/lib/api/errors';
 import { jsonError } from '@/lib/api/response';
 import { getDemoPersonaMe } from '@/lib/demo/store';
+
+export { ApiHttpError };
 
 export const DEMO_PERSONA_COOKIE = 'paw_demo_persona';
 export const DEMO_PERSONA_HEADER = 'x-paw-demo-persona';
@@ -21,25 +22,6 @@ export interface ResolvedSession {
   actor: RbacActor;
   me: MeData;
   demoPersona?: DemoPersona;
-}
-
-export class ApiHttpError extends Error {
-  readonly status: number;
-  readonly code: ApiErrorCode;
-  readonly details?: ApiErrorDetail[];
-
-  constructor(
-    status: number,
-    code: ApiErrorCode,
-    message: string,
-    details?: ApiErrorDetail[],
-  ) {
-    super(message);
-    this.name = 'ApiHttpError';
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
 }
 
 function readCookie(cookieHeader: string | null, name: string): string | null {
@@ -59,7 +41,6 @@ export function isDemoModeEnabled(): boolean {
 
 export function resolveSession(request: Request): ResolvedSession | null {
   if (!isDemoModeEnabled()) {
-    // Live Supabase SSR auth client connects here once env credentials are set.
     return null;
   }
 
@@ -160,19 +141,14 @@ export function handleRouteError(error: unknown, requestId: string) {
   }
 
   if (error instanceof ZodError) {
-    return jsonError(
-      'VALIDATION_ERROR',
-      'Request validation failed.',
-      400,
-      {
-        requestId,
-        details: error.issues.map((issue) => ({
-          field: issue.path.join('.') || undefined,
-          code: issue.code,
-          message: issue.message,
-        })),
-      },
-    );
+    return jsonError('VALIDATION_ERROR', 'Request validation failed.', 400, {
+      requestId,
+      details: error.issues.map((issue) => ({
+        field: issue.path.join('.') || undefined,
+        code: issue.code,
+        message: issue.message,
+      })),
+    });
   }
 
   if (error instanceof SyntaxError) {

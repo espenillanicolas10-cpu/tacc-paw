@@ -159,6 +159,18 @@ export default function DashboardPage() {
 
       <footer className="flex flex-wrap gap-3 text-xs font-medium">
         <Link
+          href="/team"
+          className="rounded-lg bg-[#F15A24] px-3 py-2 font-semibold text-[#121214] hover:bg-[#FBB03B]"
+        >
+          Open /team Directory
+        </Link>
+        <Link
+          href="/invite/paw_demo_welcome_2026"
+          className="rounded-lg border border-[#FBB03B]/40 bg-[#FBB03B]/10 px-3 py-2 text-[#FBB03B] hover:border-[#FBB03B]"
+        >
+          Test Sample Invite
+        </Link>
+        <Link
           href="/health"
           className="rounded-lg border border-[var(--tacc-border)] bg-[var(--tacc-surface)] px-3 py-2 hover:border-[#F15A24]"
         >

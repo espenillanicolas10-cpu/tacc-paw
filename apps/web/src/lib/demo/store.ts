@@ -1,11 +1,27 @@
-import type {
-  DemoPersona,
-  MeData,
-  MemberPositionSummary,
-  Profile,
-  TeamSlug,
-  UpdatePreferencesRequest,
+import crypto from 'node:crypto';
+import {
+  can,
+  type CreateInviteRequest,
+  type CreatePositionRequest,
+  type DemoPersona,
+  type Invite,
+  type InvitePreview,
+  type InviteStatus,
+  type MeData,
+  type MemberDirectoryItem,
+  type MemberPositionSummary,
+  type MembersQuery,
+  type MinistryRole,
+  type Position,
+  type Profile,
+  type RbacActor,
+  type TeamSlug,
+  type TeamWithPositions,
+  type UpdateMemberPositionsRequest,
+  type UpdatePositionRequest,
+  type UpdatePreferencesRequest,
 } from '@paw/shared';
+import { ApiHttpError } from '@/lib/api/errors';
 
 export interface DemoTeamRecord {
   id: string;
@@ -15,26 +31,31 @@ export interface DemoTeamRecord {
   sortOrder: number;
 }
 
-export interface DemoPositionRecord {
-  id: string;
-  teamId: string;
-  category: string;
-  name: string;
-  sortOrder: number;
-  isActive: boolean;
-}
-
-interface DemoPersonaRecord {
+interface DemoMemberRecord {
   profile: Profile;
   ledTeamIds: string[];
-  ledTeamSlugs: TeamSlug[];
   positions: { positionId: string; isPrimary: boolean }[];
+}
+
+interface DemoInviteRecord {
+  id: string;
+  token: string;
+  email: string | null;
+  assignedRole: MinistryRole;
+  notes: string | null;
+  createdBy: string;
+  expiresAt: string;
+  usedBy: string | null;
+  usedAt: string | null;
+  createdAt: string;
 }
 
 interface DemoStoreState {
   teams: DemoTeamRecord[];
-  positions: DemoPositionRecord[];
-  personas: Record<DemoPersona, DemoPersonaRecord>;
+  positions: Position[];
+  members: DemoMemberRecord[];
+  personaToMemberId: Record<DemoPersona, string>;
+  invites: DemoInviteRecord[];
 }
 
 const TEAM_IDS = {
@@ -44,6 +65,12 @@ const TEAM_IDS = {
 } as const;
 
 const SEED_TIMESTAMP = '2026-12-01T08:00:00.000Z';
+
+const ROLE_RANK: Record<MinistryRole, number> = {
+  member: 1,
+  team_lead: 2,
+  ministry_admin: 3,
+};
 
 function createInitialTeams(): DemoTeamRecord[] {
   return [
@@ -74,150 +101,31 @@ function createInitialTeams(): DemoTeamRecord[] {
   ];
 }
 
-function createInitialPositions(): DemoPositionRecord[] {
+function createInitialPositions(): Position[] {
   return [
-    {
-      id: '11000000-0000-4000-8000-000000000001',
-      teamId: TEAM_IDS.music,
-      category: 'Musician',
-      name: 'Keys',
-      sortOrder: 1,
-      isActive: true,
-    },
-    {
-      id: '11000000-0000-4000-8000-000000000002',
-      teamId: TEAM_IDS.music,
-      category: 'Musician',
-      name: 'Drums',
-      sortOrder: 2,
-      isActive: true,
-    },
-    {
-      id: '11000000-0000-4000-8000-000000000003',
-      teamId: TEAM_IDS.music,
-      category: 'Musician',
-      name: 'Acoustic Guitar',
-      sortOrder: 3,
-      isActive: true,
-    },
-    {
-      id: '11000000-0000-4000-8000-000000000004',
-      teamId: TEAM_IDS.music,
-      category: 'Musician',
-      name: 'Electric Guitar',
-      sortOrder: 4,
-      isActive: true,
-    },
-    {
-      id: '11000000-0000-4000-8000-000000000005',
-      teamId: TEAM_IDS.music,
-      category: 'Musician',
-      name: 'Bass',
-      sortOrder: 5,
-      isActive: true,
-    },
-    {
-      id: '11000000-0000-4000-8000-000000000006',
-      teamId: TEAM_IDS.music,
-      category: 'Singer',
-      name: 'Worship Leader',
-      sortOrder: 6,
-      isActive: true,
-    },
-    {
-      id: '11000000-0000-4000-8000-000000000007',
-      teamId: TEAM_IDS.music,
-      category: 'Singer',
-      name: 'Backup Vocalist',
-      sortOrder: 7,
-      isActive: true,
-    },
-    {
-      id: '11000000-0000-4000-8000-000000000008',
-      teamId: TEAM_IDS.music,
-      category: 'Dancer',
-      name: 'Choreo Lead',
-      sortOrder: 8,
-      isActive: true,
-    },
-    {
-      id: '11000000-0000-4000-8000-000000000009',
-      teamId: TEAM_IDS.music,
-      category: 'Dancer',
-      name: 'Dancer',
-      sortOrder: 9,
-      isActive: true,
-    },
-    {
-      id: '12000000-0000-4000-8000-000000000001',
-      teamId: TEAM_IDS.production,
-      category: 'Tech',
-      name: 'FOH Sound',
-      sortOrder: 1,
-      isActive: true,
-    },
-    {
-      id: '12000000-0000-4000-8000-000000000002',
-      teamId: TEAM_IDS.production,
-      category: 'Tech',
-      name: 'Lights',
-      sortOrder: 2,
-      isActive: true,
-    },
-    {
-      id: '12000000-0000-4000-8000-000000000003',
-      teamId: TEAM_IDS.production,
-      category: 'Tech',
-      name: 'Camera & Livestream',
-      sortOrder: 3,
-      isActive: true,
-    },
-    {
-      id: '12000000-0000-4000-8000-000000000004',
-      teamId: TEAM_IDS.production,
-      category: 'Presentors',
-      name: 'Slides & Lyrics Operator',
-      sortOrder: 4,
-      isActive: true,
-    },
-    {
-      id: '13000000-0000-4000-8000-000000000001',
-      teamId: TEAM_IDS.ushering,
-      category: 'Ushering',
-      name: 'Head Usher',
-      sortOrder: 1,
-      isActive: true,
-    },
-    {
-      id: '13000000-0000-4000-8000-000000000002',
-      teamId: TEAM_IDS.ushering,
-      category: 'Ushering',
-      name: 'Entrance & Greeter',
-      sortOrder: 2,
-      isActive: true,
-    },
-    {
-      id: '13000000-0000-4000-8000-000000000003',
-      teamId: TEAM_IDS.ushering,
-      category: 'Ushering',
-      name: 'Sanctuary & Seating',
-      sortOrder: 3,
-      isActive: true,
-    },
-    {
-      id: '13000000-0000-4000-8000-000000000004',
-      teamId: TEAM_IDS.ushering,
-      category: 'Ushering',
-      name: 'Offering & Communion',
-      sortOrder: 4,
-      isActive: true,
-    },
+    { id: '11000000-0000-4000-8000-000000000001', teamId: TEAM_IDS.music, category: 'Musician', name: 'Keys', sortOrder: 1, isActive: true },
+    { id: '11000000-0000-4000-8000-000000000002', teamId: TEAM_IDS.music, category: 'Musician', name: 'Drums', sortOrder: 2, isActive: true },
+    { id: '11000000-0000-4000-8000-000000000003', teamId: TEAM_IDS.music, category: 'Musician', name: 'Acoustic Guitar', sortOrder: 3, isActive: true },
+    { id: '11000000-0000-4000-8000-000000000004', teamId: TEAM_IDS.music, category: 'Musician', name: 'Electric Guitar', sortOrder: 4, isActive: true },
+    { id: '11000000-0000-4000-8000-000000000005', teamId: TEAM_IDS.music, category: 'Musician', name: 'Bass', sortOrder: 5, isActive: true },
+    { id: '11000000-0000-4000-8000-000000000006', teamId: TEAM_IDS.music, category: 'Singer', name: 'Worship Leader', sortOrder: 6, isActive: true },
+    { id: '11000000-0000-4000-8000-000000000007', teamId: TEAM_IDS.music, category: 'Singer', name: 'Backup Vocalist', sortOrder: 7, isActive: true },
+    { id: '11000000-0000-4000-8000-000000000008', teamId: TEAM_IDS.music, category: 'Dancer', name: 'Choreo Lead', sortOrder: 8, isActive: true },
+    { id: '11000000-0000-4000-8000-000000000009', teamId: TEAM_IDS.music, category: 'Dancer', name: 'Dancer', sortOrder: 9, isActive: true },
+    { id: '12000000-0000-4000-8000-000000000001', teamId: TEAM_IDS.production, category: 'Tech', name: 'FOH Sound', sortOrder: 1, isActive: true },
+    { id: '12000000-0000-4000-8000-000000000002', teamId: TEAM_IDS.production, category: 'Tech', name: 'Lights', sortOrder: 2, isActive: true },
+    { id: '12000000-0000-4000-8000-000000000003', teamId: TEAM_IDS.production, category: 'Tech', name: 'Camera & Livestream', sortOrder: 3, isActive: true },
+    { id: '12000000-0000-4000-8000-000000000004', teamId: TEAM_IDS.production, category: 'Presentors', name: 'Slides & Lyrics Operator', sortOrder: 4, isActive: true },
+    { id: '13000000-0000-4000-8000-000000000001', teamId: TEAM_IDS.ushering, category: 'Ushering', name: 'Head Usher', sortOrder: 1, isActive: true },
+    { id: '13000000-0000-4000-8000-000000000002', teamId: TEAM_IDS.ushering, category: 'Ushering', name: 'Entrance & Greeter', sortOrder: 2, isActive: true },
+    { id: '13000000-0000-4000-8000-000000000003', teamId: TEAM_IDS.ushering, category: 'Ushering', name: 'Sanctuary & Seating', sortOrder: 3, isActive: true },
+    { id: '13000000-0000-4000-8000-000000000004', teamId: TEAM_IDS.ushering, category: 'Ushering', name: 'Offering & Communion', sortOrder: 4, isActive: true },
   ];
 }
 
-function createInitialPersonas(): Record<DemoPersona, DemoPersonaRecord> {
-  return {
-    admin: {
+function createInitialMembers(): DemoMemberRecord[] {
+  return [
+    {
       profile: {
         id: '20000000-0000-4000-8000-000000000001',
         email: 'admin@tacc.local',
@@ -233,12 +141,9 @@ function createInitialPersonas(): Record<DemoPersona, DemoPersonaRecord> {
         updatedAt: SEED_TIMESTAMP,
       },
       ledTeamIds: [],
-      ledTeamSlugs: [],
-      positions: [
-        { positionId: '11000000-0000-4000-8000-000000000006', isPrimary: true },
-      ],
+      positions: [{ positionId: '11000000-0000-4000-8000-000000000006', isPrimary: true }],
     },
-    music_lead: {
+    {
       profile: {
         id: '20000000-0000-4000-8000-000000000002',
         email: 'music.lead@tacc.local',
@@ -254,13 +159,12 @@ function createInitialPersonas(): Record<DemoPersona, DemoPersonaRecord> {
         updatedAt: SEED_TIMESTAMP,
       },
       ledTeamIds: [TEAM_IDS.music],
-      ledTeamSlugs: ['music'],
       positions: [
         { positionId: '11000000-0000-4000-8000-000000000001', isPrimary: true },
         { positionId: '11000000-0000-4000-8000-000000000006', isPrimary: false },
       ],
     },
-    production_lead: {
+    {
       profile: {
         id: '20000000-0000-4000-8000-000000000003',
         email: 'prod.lead@tacc.local',
@@ -276,13 +180,12 @@ function createInitialPersonas(): Record<DemoPersona, DemoPersonaRecord> {
         updatedAt: SEED_TIMESTAMP,
       },
       ledTeamIds: [TEAM_IDS.production],
-      ledTeamSlugs: ['production'],
       positions: [
         { positionId: '12000000-0000-4000-8000-000000000001', isPrimary: true },
         { positionId: '12000000-0000-4000-8000-000000000004', isPrimary: false },
       ],
     },
-    ushering_lead: {
+    {
       profile: {
         id: '20000000-0000-4000-8000-000000000004',
         email: 'usher.lead@tacc.local',
@@ -298,12 +201,9 @@ function createInitialPersonas(): Record<DemoPersona, DemoPersonaRecord> {
         updatedAt: SEED_TIMESTAMP,
       },
       ledTeamIds: [TEAM_IDS.ushering],
-      ledTeamSlugs: ['ushering'],
-      positions: [
-        { positionId: '13000000-0000-4000-8000-000000000001', isPrimary: true },
-      ],
+      positions: [{ positionId: '13000000-0000-4000-8000-000000000001', isPrimary: true }],
     },
-    member: {
+    {
       profile: {
         id: '20000000-0000-4000-8000-000000000005',
         email: 'caleb.mendoza@tacc.local',
@@ -319,13 +219,12 @@ function createInitialPersonas(): Record<DemoPersona, DemoPersonaRecord> {
         updatedAt: SEED_TIMESTAMP,
       },
       ledTeamIds: [],
-      ledTeamSlugs: [],
       positions: [
         { positionId: '11000000-0000-4000-8000-000000000003', isPrimary: true },
         { positionId: '13000000-0000-4000-8000-000000000002', isPrimary: false },
       ],
     },
-    pending: {
+    {
       profile: {
         id: '20000000-0000-4000-8000-000000000006',
         email: 'new.volunteer@tacc.local',
@@ -341,17 +240,141 @@ function createInitialPersonas(): Record<DemoPersona, DemoPersonaRecord> {
         updatedAt: SEED_TIMESTAMP,
       },
       ledTeamIds: [],
-      ledTeamSlugs: [],
       positions: [],
     },
-  };
+    {
+      profile: {
+        id: '20000000-0000-4000-8000-000000000007',
+        email: 'elena.bautista@tacc.local',
+        fullName: 'Elena Bautista',
+        phone: '+63 917 555 0107',
+        avatarUrl: null,
+        role: 'member',
+        status: 'active',
+        preferredTheme: 'dark',
+        emailAlerts: true,
+        pushAlerts: true,
+        createdAt: SEED_TIMESTAMP,
+        updatedAt: SEED_TIMESTAMP,
+      },
+      ledTeamIds: [],
+      positions: [
+        { positionId: '11000000-0000-4000-8000-000000000002', isPrimary: true },
+        { positionId: '11000000-0000-4000-8000-000000000007', isPrimary: false },
+      ],
+    },
+    {
+      profile: {
+        id: '20000000-0000-4000-8000-000000000008',
+        email: 'sam.rivera@tacc.local',
+        fullName: 'Sam Rivera',
+        phone: '+63 917 555 0108',
+        avatarUrl: null,
+        role: 'member',
+        status: 'active',
+        preferredTheme: 'dark',
+        emailAlerts: true,
+        pushAlerts: true,
+        createdAt: SEED_TIMESTAMP,
+        updatedAt: SEED_TIMESTAMP,
+      },
+      ledTeamIds: [],
+      positions: [
+        { positionId: '11000000-0000-4000-8000-000000000008', isPrimary: true },
+        { positionId: '11000000-0000-4000-8000-000000000009', isPrimary: false },
+      ],
+    },
+    {
+      profile: {
+        id: '20000000-0000-4000-8000-000000000009',
+        email: 'toby.aquino@tacc.local',
+        fullName: 'Toby Aquino',
+        phone: '+63 917 555 0109',
+        avatarUrl: null,
+        role: 'member',
+        status: 'active',
+        preferredTheme: 'dark',
+        emailAlerts: true,
+        pushAlerts: true,
+        createdAt: SEED_TIMESTAMP,
+        updatedAt: SEED_TIMESTAMP,
+      },
+      ledTeamIds: [],
+      positions: [
+        { positionId: '12000000-0000-4000-8000-000000000002', isPrimary: true },
+        { positionId: '12000000-0000-4000-8000-000000000003', isPrimary: false },
+      ],
+    },
+    {
+      profile: {
+        id: '20000000-0000-4000-8000-000000000010',
+        email: 'lukas.tan@tacc.local',
+        fullName: 'Lukas Tan',
+        phone: '+63 917 555 0110',
+        avatarUrl: null,
+        role: 'member',
+        status: 'pending_approval',
+        preferredTheme: 'dark',
+        emailAlerts: true,
+        pushAlerts: true,
+        createdAt: SEED_TIMESTAMP,
+        updatedAt: SEED_TIMESTAMP,
+      },
+      ledTeamIds: [],
+      positions: [],
+    },
+  ];
+}
+
+function createInitialInvites(): DemoInviteRecord[] {
+  const twoWeeksAhead = new Date(
+    Date.now() + 14 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const oneWeekAhead = new Date(
+    Date.now() + 7 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  return [
+    {
+      id: '50000000-0000-4000-8000-000000000001',
+      token: 'paw_demo_welcome_2026',
+      email: null,
+      assignedRole: 'member',
+      notes: 'Sunday volunteer onboarding link',
+      createdBy: '20000000-0000-4000-8000-000000000001',
+      expiresAt: twoWeeksAhead,
+      usedBy: null,
+      usedAt: null,
+      createdAt: SEED_TIMESTAMP,
+    },
+    {
+      id: '50000000-0000-4000-8000-000000000002',
+      token: 'paw_demo_used_2025',
+      email: 'caleb.mendoza@tacc.local',
+      assignedRole: 'member',
+      notes: 'Previously redeemed invite',
+      createdBy: '20000000-0000-4000-8000-000000000001',
+      expiresAt: oneWeekAhead,
+      usedBy: '20000000-0000-4000-8000-000000000005',
+      usedAt: SEED_TIMESTAMP,
+      createdAt: SEED_TIMESTAMP,
+    },
+  ];
 }
 
 function createInitialState(): DemoStoreState {
   return {
     teams: createInitialTeams(),
     positions: createInitialPositions(),
-    personas: createInitialPersonas(),
+    members: createInitialMembers(),
+    personaToMemberId: {
+      admin: '20000000-0000-4000-8000-000000000001',
+      music_lead: '20000000-0000-4000-8000-000000000002',
+      production_lead: '20000000-0000-4000-8000-000000000003',
+      ushering_lead: '20000000-0000-4000-8000-000000000004',
+      member: '20000000-0000-4000-8000-000000000005',
+      pending: '20000000-0000-4000-8000-000000000006',
+    },
+    invites: createInitialInvites(),
   };
 }
 
@@ -370,17 +393,13 @@ export function resetDemoStore(): void {
   globalForDemo.__pawDemoStore = createInitialState();
 }
 
-export function getDemoTeams(): DemoTeamRecord[] {
-  return getStore().teams.map((t) => ({ ...t }));
-}
-
-export function getDemoPositions(): DemoPositionRecord[] {
-  return getStore().positions.map((p) => ({ ...p }));
-}
-
-export function getDemoPersonaMe(persona: DemoPersona): MeData {
-  const store = getStore();
-  const record = store.personas[persona];
+function buildMemberItem(
+  store: DemoStoreState,
+  record: DemoMemberRecord,
+): MemberDirectoryItem {
+  const ledTeamSlugs = record.ledTeamIds
+    .map((teamId) => store.teams.find((t) => t.id === teamId)?.slug)
+    .filter((slug): slug is TeamSlug => Boolean(slug));
 
   const positions: MemberPositionSummary[] = record.positions
     .map((entry) => {
@@ -403,8 +422,57 @@ export function getDemoPersonaMe(persona: DemoPersona): MeData {
   return {
     profile: { ...record.profile },
     ledTeamIds: [...record.ledTeamIds],
-    ledTeamSlugs: [...record.ledTeamSlugs],
+    ledTeamSlugs,
     positions,
+  };
+}
+
+function computeInviteStatus(record: DemoInviteRecord): InviteStatus {
+  if (record.usedAt) return 'used';
+  if (new Date(record.expiresAt).getTime() <= Date.now()) return 'expired';
+  return 'active';
+}
+
+function buildInviteDto(
+  store: DemoStoreState,
+  record: DemoInviteRecord,
+): Invite {
+  const creator = store.members.find((m) => m.profile.id === record.createdBy);
+  return {
+    id: record.id,
+    token: record.token,
+    email: record.email,
+    assignedRole: record.assignedRole,
+    notes: record.notes,
+    status: computeInviteStatus(record),
+    inviteUrl: `/invite/${record.token}`,
+    createdBy: record.createdBy,
+    createdByName: creator?.profile.fullName ?? 'Ministry Admin',
+    expiresAt: record.expiresAt,
+    usedBy: record.usedBy,
+    usedAt: record.usedAt,
+    createdAt: record.createdAt,
+  };
+}
+
+export function getDemoTeams(): DemoTeamRecord[] {
+  return getStore().teams.map((t) => ({ ...t }));
+}
+
+export function getDemoPositions(): Position[] {
+  return getStore().positions.map((p) => ({ ...p }));
+}
+
+export function getDemoPersonaMe(persona: DemoPersona): MeData {
+  const store = getStore();
+  const memberId = store.personaToMemberId[persona];
+  const record = store.members.find((m) => m.profile.id === memberId);
+  if (!record) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Demo persona not found.');
+  }
+  const item = buildMemberItem(store, record);
+  return {
+    ...item,
     mode: 'demo',
     demoPersona: persona,
   };
@@ -415,10 +483,14 @@ export function updateDemoPreferences(
   patch: UpdatePreferencesRequest,
 ): Profile {
   const store = getStore();
-  const current = store.personas[persona].profile;
+  const memberId = store.personaToMemberId[persona];
+  const record = store.members.find((m) => m.profile.id === memberId);
+  if (!record) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Demo persona not found.');
+  }
 
-  const updated: Profile = {
-    ...current,
+  record.profile = {
+    ...record.profile,
     ...(patch.preferredTheme !== undefined
       ? { preferredTheme: patch.preferredTheme }
       : {}),
@@ -430,6 +502,529 @@ export function updateDemoPreferences(
     updatedAt: new Date().toISOString(),
   };
 
-  store.personas[persona].profile = updated;
-  return { ...updated };
+  return { ...record.profile };
+}
+
+export function listDemoTeams(includeArchived = false): TeamWithPositions[] {
+  const store = getStore();
+  return [...store.teams]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((team) => {
+      const leads = store.members
+        .filter(
+          (m) =>
+            m.profile.status === 'active' &&
+            m.profile.role === 'team_lead' &&
+            m.ledTeamIds.includes(team.id),
+        )
+        .map((m) => ({
+          id: m.profile.id,
+          fullName: m.profile.fullName,
+          email: m.profile.email,
+        }));
+
+      const positions = store.positions
+        .filter((p) => p.teamId === team.id && (includeArchived || p.isActive))
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+        .map((p) => ({ ...p }));
+
+      return {
+        ...team,
+        leads,
+        positions,
+      };
+    });
+}
+
+export function createDemoPosition(input: CreatePositionRequest): Position {
+  const store = getStore();
+  const team = store.teams.find((t) => t.id === input.teamId);
+  if (!team) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Team not found.');
+  }
+
+  const duplicate = store.positions.find(
+    (p) =>
+      p.teamId === input.teamId &&
+      p.category.toLowerCase() === input.category.toLowerCase() &&
+      p.name.toLowerCase() === input.name.toLowerCase(),
+  );
+  if (duplicate) {
+    throw new ApiHttpError(
+      409,
+      'CONFLICT_DUPLICATE',
+      `Position "${input.name}" already exists under ${input.category}.`,
+    );
+  }
+
+  const nextSort =
+    input.sortOrder ??
+    Math.max(
+      0,
+      ...store.positions
+        .filter((p) => p.teamId === input.teamId)
+        .map((p) => p.sortOrder),
+    ) + 1;
+
+  const created: Position = {
+    id: crypto.randomUUID(),
+    teamId: input.teamId,
+    category: input.category,
+    name: input.name,
+    sortOrder: nextSort,
+    isActive: true,
+  };
+  store.positions.push(created);
+  return { ...created };
+}
+
+export function updateDemoPosition(
+  id: string,
+  input: UpdatePositionRequest,
+): Position {
+  const store = getStore();
+  const position = store.positions.find((p) => p.id === id);
+  if (!position) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Position not found.');
+  }
+
+  const nextCategory = input.category ?? position.category;
+  const nextName = input.name ?? position.name;
+
+  const duplicate = store.positions.find(
+    (p) =>
+      p.id !== id &&
+      p.teamId === position.teamId &&
+      p.category.toLowerCase() === nextCategory.toLowerCase() &&
+      p.name.toLowerCase() === nextName.toLowerCase(),
+  );
+  if (duplicate) {
+    throw new ApiHttpError(
+      409,
+      'CONFLICT_DUPLICATE',
+      `Position "${nextName}" already exists under ${nextCategory}.`,
+    );
+  }
+
+  position.category = nextCategory;
+  position.name = nextName;
+  if (input.sortOrder !== undefined) position.sortOrder = input.sortOrder;
+  if (input.isActive !== undefined) position.isActive = input.isActive;
+
+  return { ...position };
+}
+
+export function archiveDemoPosition(id: string): { id: string; isActive: false } {
+  const store = getStore();
+  const position = store.positions.find((p) => p.id === id);
+  if (!position) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Position not found.');
+  }
+  position.isActive = false;
+  return { id: position.id, isActive: false };
+}
+
+export function listDemoMembers(
+  filters: MembersQuery,
+  canSeeNonActive: boolean,
+): { items: MemberDirectoryItem[]; total: number } {
+  const store = getStore();
+  const q = filters.q?.toLowerCase();
+
+  const items = store.members
+    .map((m) => buildMemberItem(store, m))
+    .filter((item) => {
+      if (!canSeeNonActive && item.profile.status !== 'active') {
+        return false;
+      }
+      if (filters.status && item.profile.status !== filters.status) {
+        return false;
+      }
+      if (
+        filters.teamId &&
+        !item.positions.some((p) => p.teamId === filters.teamId) &&
+        !item.ledTeamIds.includes(filters.teamId)
+      ) {
+        return false;
+      }
+      if (
+        filters.positionId &&
+        !item.positions.some((p) => p.positionId === filters.positionId)
+      ) {
+        return false;
+      }
+      if (q) {
+        const haystack = `${item.profile.fullName} ${item.profile.email}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => a.profile.fullName.localeCompare(b.profile.fullName));
+
+  return { items, total: items.length };
+}
+
+export function approveDemoMember(
+  id: string,
+  positionIds?: string[],
+): MemberDirectoryItem {
+  const store = getStore();
+  const record = store.members.find((m) => m.profile.id === id);
+  if (!record) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Member not found.');
+  }
+  if (record.profile.status === 'active') {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'Member is already active.',
+    );
+  }
+
+  if (positionIds && positionIds.length > 0) {
+    const validIds = Array.from(new Set(positionIds));
+    for (const pid of validIds) {
+      if (!store.positions.some((p) => p.id === pid && p.isActive)) {
+        throw new ApiHttpError(
+          400,
+          'VALIDATION_ERROR',
+          `Unknown or inactive position ID: ${pid}`,
+        );
+      }
+    }
+    record.positions = validIds.map((pid, idx) => ({
+      positionId: pid,
+      isPrimary: idx === 0,
+    }));
+  }
+
+  record.profile = {
+    ...record.profile,
+    status: 'active',
+    updatedAt: new Date().toISOString(),
+  };
+
+  return buildMemberItem(store, record);
+}
+
+export function rejectDemoMember(
+  id: string,
+  actorId: string,
+): MemberDirectoryItem {
+  const store = getStore();
+  if (id === actorId) {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'You cannot suspend your own account.',
+    );
+  }
+  const record = store.members.find((m) => m.profile.id === id);
+  if (!record) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Member not found.');
+  }
+
+  record.profile = {
+    ...record.profile,
+    status: 'suspended',
+    updatedAt: new Date().toISOString(),
+  };
+
+  return buildMemberItem(store, record);
+}
+
+export function updateDemoMemberRoles(
+  id: string,
+  role: MinistryRole,
+  ledTeamIds?: string[],
+): MemberDirectoryItem {
+  const store = getStore();
+  const record = store.members.find((m) => m.profile.id === id);
+  if (!record) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Member not found.');
+  }
+
+  if (
+    record.profile.role === 'ministry_admin' &&
+    record.profile.status === 'active' &&
+    role !== 'ministry_admin'
+  ) {
+    const activeAdmins = store.members.filter(
+      (m) =>
+        m.profile.role === 'ministry_admin' && m.profile.status === 'active',
+    );
+    if (activeAdmins.length <= 1) {
+      throw new ApiHttpError(
+        409,
+        'INVALID_STATE_TRANSITION',
+        'Cannot demote the last active Ministry Admin.',
+      );
+    }
+  }
+
+  let nextLedTeamIds: string[] = [];
+  if (role === 'team_lead') {
+    const uniqueTeamIds = Array.from(new Set(ledTeamIds ?? []));
+    if (uniqueTeamIds.length === 0) {
+      throw new ApiHttpError(
+        400,
+        'VALIDATION_ERROR',
+        'Team Lead role requires at least one assigned team.',
+      );
+    }
+    for (const tid of uniqueTeamIds) {
+      if (!store.teams.some((t) => t.id === tid)) {
+        throw new ApiHttpError(404, 'NOT_FOUND', `Team not found: ${tid}`);
+      }
+    }
+    nextLedTeamIds = uniqueTeamIds;
+  }
+
+  record.profile = {
+    ...record.profile,
+    role,
+    updatedAt: new Date().toISOString(),
+  };
+  record.ledTeamIds = nextLedTeamIds;
+
+  return buildMemberItem(store, record);
+}
+
+export function updateDemoMemberPositions(
+  id: string,
+  actor: RbacActor,
+  input: UpdateMemberPositionsRequest,
+): MemberDirectoryItem {
+  const store = getStore();
+  const record = store.members.find((m) => m.profile.id === id);
+  if (!record) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Member not found.');
+  }
+
+  const uniqueRequested = Array.from(new Set(input.positionIds));
+  const posById = new Map(store.positions.map((p) => [p.id, p]));
+
+  for (const pid of uniqueRequested) {
+    if (!posById.has(pid)) {
+      throw new ApiHttpError(
+        400,
+        'VALIDATION_ERROR',
+        `Unknown position ID: ${pid}`,
+      );
+    }
+  }
+
+  let finalPositionIds: string[];
+
+  if (input.teamId) {
+    if (!store.teams.some((t) => t.id === input.teamId)) {
+      throw new ApiHttpError(404, 'NOT_FOUND', 'Team not found.');
+    }
+    if (!can(actor, 'member_position:manage', { teamId: input.teamId })) {
+      throw new ApiHttpError(
+        403,
+        actor.role === 'team_lead' ? 'FORBIDDEN_TEAM_SCOPE' : 'FORBIDDEN_ROLE',
+        'You do not have permission to edit positions for this team.',
+      );
+    }
+    for (const pid of uniqueRequested) {
+      const pos = posById.get(pid);
+      if (pos && pos.teamId !== input.teamId) {
+        throw new ApiHttpError(
+          actor.role === 'team_lead' ? 403 : 400,
+          actor.role === 'team_lead'
+            ? 'FORBIDDEN_TEAM_SCOPE'
+            : 'VALIDATION_ERROR',
+          `Position "${pos.name}" does not belong to the specified team.`,
+        );
+      }
+    }
+    const preserved = record.positions
+      .filter((entry) => posById.get(entry.positionId)?.teamId !== input.teamId)
+      .map((entry) => entry.positionId);
+    finalPositionIds = [...preserved, ...uniqueRequested];
+  } else if (actor.role === 'ministry_admin') {
+    finalPositionIds = uniqueRequested;
+  } else if (actor.role === 'team_lead') {
+    const currentSet = new Set(record.positions.map((entry) => entry.positionId));
+    const requestedSet = new Set(uniqueRequested);
+    const touchedIds = new Set([...currentSet, ...requestedSet]);
+
+    for (const pid of touchedIds) {
+      if (currentSet.has(pid) !== requestedSet.has(pid)) {
+        const pos = posById.get(pid);
+        if (!pos || !actor.ledTeamIds.includes(pos.teamId)) {
+          throw new ApiHttpError(
+            403,
+            'FORBIDDEN_TEAM_SCOPE',
+            `Cannot modify position outside your led team(s).`,
+          );
+        }
+      }
+    }
+    finalPositionIds = uniqueRequested;
+  } else {
+    throw new ApiHttpError(
+      403,
+      'FORBIDDEN_ROLE',
+      'Only Ministry Admins and Team Leads can edit member positions.',
+    );
+  }
+
+  const prevPrimary = record.positions.find((p) => p.isPrimary)?.positionId;
+  const primaryId =
+    input.primaryPositionId && finalPositionIds.includes(input.primaryPositionId)
+      ? input.primaryPositionId
+      : prevPrimary && finalPositionIds.includes(prevPrimary)
+        ? prevPrimary
+        : finalPositionIds[0] ?? null;
+
+  record.positions = finalPositionIds.map((pid) => ({
+    positionId: pid,
+    isPrimary: pid === primaryId,
+  }));
+  record.profile = {
+    ...record.profile,
+    updatedAt: new Date().toISOString(),
+  };
+
+  return buildMemberItem(store, record);
+}
+
+export function listDemoInvites(): Invite[] {
+  const store = getStore();
+  return [...store.invites]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((inv) => buildInviteDto(store, inv));
+}
+
+export function createDemoInvite(
+  actorId: string,
+  input: CreateInviteRequest,
+): Invite {
+  const store = getStore();
+  const now = new Date();
+  const expiresAt = new Date(
+    now.getTime() + input.expiresInDays * 24 * 60 * 60 * 1000,
+  );
+  const token = `paw_${crypto.randomBytes(6).toString('hex')}`;
+
+  const created: DemoInviteRecord = {
+    id: crypto.randomUUID(),
+    token,
+    email: input.email ?? null,
+    assignedRole: input.assignedRole,
+    notes: input.notes ?? null,
+    createdBy: actorId,
+    expiresAt: expiresAt.toISOString(),
+    usedBy: null,
+    usedAt: null,
+    createdAt: now.toISOString(),
+  };
+
+  store.invites.unshift(created);
+  return buildInviteDto(store, created);
+}
+
+export function deleteDemoInvite(id: string): { deleted: true; id: string } {
+  const store = getStore();
+  const idx = store.invites.findIndex((i) => i.id === id);
+  if (idx === -1) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Invite not found.');
+  }
+  const invite = store.invites[idx];
+  if (invite?.usedAt) {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'Cannot delete an invite that has already been redeemed.',
+    );
+  }
+  store.invites.splice(idx, 1);
+  return { deleted: true, id };
+}
+
+function maskEmail(email: string | null): string | null {
+  if (!email) return null;
+  const [local, domain] = email.split('@');
+  if (!local || !domain) return null;
+  const visible = local.slice(0, 2);
+  return `${visible}***@${domain}`;
+}
+
+export function previewDemoInvite(token: string): InvitePreview {
+  const store = getStore();
+  const record = store.invites.find((i) => i.token === token);
+  if (!record) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Invite link not found.');
+  }
+
+  return {
+    token: record.token,
+    assignedRole: record.assignedRole,
+    emailHint: maskEmail(record.email),
+    notes: record.notes,
+    status: computeInviteStatus(record),
+    expiresAt: record.expiresAt,
+  };
+}
+
+export function acceptDemoInvite(
+  token: string,
+  memberId: string,
+): MemberDirectoryItem {
+  const store = getStore();
+  const invite = store.invites.find((i) => i.token === token);
+  if (!invite) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Invite link not found.');
+  }
+
+  const status = computeInviteStatus(invite);
+  if (status === 'used') {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'This invite link has already been used.',
+    );
+  }
+  if (status === 'expired') {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'This invite link has expired.',
+    );
+  }
+
+  const member = store.members.find((m) => m.profile.id === memberId);
+  if (!member) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Account not found.');
+  }
+  if (
+    invite.email &&
+    invite.email.toLowerCase() !== member.profile.email.toLowerCase()
+  ) {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'This invite link is restricted to a different email address.',
+    );
+  }
+
+  const now = new Date().toISOString();
+  const nextRole =
+    ROLE_RANK[invite.assignedRole] > ROLE_RANK[member.profile.role]
+      ? invite.assignedRole
+      : member.profile.role;
+
+  member.profile = {
+    ...member.profile,
+    role: nextRole,
+    status: 'active',
+    updatedAt: now,
+  };
+
+  invite.usedBy = member.profile.id;
+  invite.usedAt = now;
+
+  return buildMemberItem(store, member);
 }
