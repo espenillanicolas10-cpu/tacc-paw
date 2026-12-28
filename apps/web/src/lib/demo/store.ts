@@ -17,6 +17,7 @@ import {
   type Profile,
   type RbacActor,
   type ServiceStatus,
+  type SwapStatus,
   type TeamSlug,
   type TeamWithPositions,
   type UpdateMemberPositionsRequest,
@@ -95,6 +96,23 @@ export interface DemoBlockoutRecord {
   createdAt: string;
 }
 
+export interface DemoSwapRecord {
+  id: string;
+  assignmentId: string;
+  requesterId: string;
+  targetProfileId: string;
+  previousAssignmentStatus: AssignmentStatus;
+  status: SwapStatus;
+  reason: string | null;
+  peerNote: string | null;
+  peerRespondedAt: string | null;
+  leadReviewerId: string | null;
+  leadNote: string | null;
+  leadReviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DemoStoreState {
   teams: DemoTeamRecord[];
   positions: Position[];
@@ -104,6 +122,7 @@ export interface DemoStoreState {
   services: DemoServiceRecord[];
   assignments: DemoAssignmentRecord[];
   blockouts: DemoBlockoutRecord[];
+  swaps: DemoSwapRecord[];
 }
 
 const TEAM_IDS = {
@@ -545,7 +564,7 @@ function createInitialAssignments(): DemoAssignmentRecord[] {
       serviceId: '60000000-0000-4000-8000-000000000002',
       positionId: '12000000-0000-4000-8000-000000000002', // Lights
       profileId: '20000000-0000-4000-8000-000000000009', // Toby
-      status: 'confirmed',
+      status: 'swap_requested',
       notes: 'Warm amber wash on opener',
       declineReason: null,
       conflictOverride: false,
@@ -578,6 +597,27 @@ function createInitialBlockouts(): DemoBlockoutRecord[] {
   ];
 }
 
+function createInitialSwaps(): DemoSwapRecord[] {
+  return [
+    {
+      id: '90000000-0000-4000-8000-000000000001',
+      assignmentId: '70000000-0000-4000-8000-000000000006', // Toby Lights 2nd Service
+      requesterId: '20000000-0000-4000-8000-000000000009', // Toby
+      targetProfileId: '20000000-0000-4000-8000-000000000003', // Marco (production_lead)
+      previousAssignmentStatus: 'confirmed',
+      status: 'pending_peer',
+      reason: 'Family lunch after 1st service',
+      peerNote: null,
+      peerRespondedAt: null,
+      leadReviewerId: null,
+      leadNote: null,
+      leadReviewedAt: null,
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+    },
+  ];
+}
+
 function createInitialState(): DemoStoreState {
   return {
     teams: createInitialTeams(),
@@ -595,6 +635,7 @@ function createInitialState(): DemoStoreState {
     services: createInitialServices(),
     assignments: createInitialAssignments(),
     blockouts: createInitialBlockouts(),
+    swaps: createInitialSwaps(),
   };
 }
 

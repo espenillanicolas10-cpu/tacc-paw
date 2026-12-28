@@ -14,6 +14,7 @@ import {
   type TeamWithPositions,
 } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
+import { ShareLineupButton } from './ShareLineupModal';
 
 interface PendingConflictOverride {
   positionId: string;
@@ -39,6 +40,9 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
     null,
   );
   const [declineReason, setDeclineReason] = useState('');
+  const [swapTarget, setSwapTarget] = useState<ServiceAssignment | null>(null);
+  const [swapPeerId, setSwapPeerId] = useState('');
+  const [swapReason, setSwapReason] = useState('');
   const [notice, setNotice] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -213,6 +217,43 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
     }
   }
 
+  async function submitSwapRequest() {
+    if (!swapTarget || !swapPeerId) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/v1/swaps', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          assignmentId: swapTarget.id,
+          targetProfileId: swapPeerId,
+          reason: swapReason.trim() || null,
+        }),
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        error?: { message: string };
+      };
+      if (!res.ok || !body.ok) {
+        setNotice({
+          type: 'error',
+          text: body.error?.message ?? 'Could not send swap request.',
+        });
+        return;
+      }
+      setSwapTarget(null);
+      setSwapPeerId('');
+      setSwapReason('');
+      setNotice({
+        type: 'success',
+        text: 'Swap request sent! Waiting for teammate confirmation.',
+      });
+      await loadAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function togglePublish() {
     if (!detail) return;
     const nextStatus =
@@ -271,18 +312,21 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
         >
           ← Back to Services
         </Link>
-        {canEditService && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void togglePublish()}
-            className="rounded-lg border border-[var(--tacc-border)] bg-[var(--tacc-surface)] px-3 py-1.5 text-xs font-semibold hover:border-[#F15A24]"
-          >
-            {detail.service.status === 'published'
-              ? 'Revert to Draft'
-              : 'Publish Service'}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          <ShareLineupButton serviceId={serviceId} />
+          {canEditService && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void togglePublish()}
+              className="rounded-lg border border-[var(--tacc-border)] bg-[var(--tacc-surface)] px-3 py-1.5 text-xs font-semibold hover:border-[#F15A24]"
+            >
+              {detail.service.status === 'published'
+                ? 'Revert to Draft'
+                : 'Publish Service'}
+            </button>
+          )}
+        </div>
       </div>
 
       <section className="rounded-2xl border border-[var(--tacc-border)] bg-[var(--tacc-surface)] p-6">
@@ -467,6 +511,22 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
                                       Decline
                                     </button>
                                   )}
+                                  {isMine &&
+                                    asn.status !== 'declined' &&
+                                    asn.status !== 'swap_requested' && (
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => {
+                                          setSwapTarget(asn);
+                                          setSwapPeerId('');
+                                          setSwapReason('');
+                                        }}
+                                        className="rounded border border-[#FBB03B]/40 px-2 py-0.5 text-[11px] font-semibold text-[#FBB03B]"
+                                      >
+                                        Request Swap
+                                      </button>
+                                    )}
                                   {canManageTeam && (
                                     <button
                                       type="button"
@@ -636,6 +696,70 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
                 className="rounded-lg bg-[#E52521] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 Submit Decline
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Request Swap Modal */}
+      {swapTarget && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--tacc-border)] bg-[var(--tacc-surface)] p-6">
+            <h3 className="text-lg font-bold">
+              Request Swap — {swapTarget.positionName}
+            </h3>
+            <p className="mt-1 text-xs text-[var(--tacc-text-muted)]">
+              Pick a teammate to cover this slot. Once they accept, your Team
+              Lead reviews and approves the swap.
+            </p>
+            <label className="mt-4 flex flex-col gap-1 text-xs font-medium">
+              Eligible Teammate
+              <select
+                value={swapPeerId}
+                onChange={(e) => setSwapPeerId(e.target.value)}
+                className="rounded-lg border border-[var(--tacc-border)] bg-[var(--tacc-surface-muted)] px-3 py-2 text-sm"
+              >
+                <option value="">Choose a teammate...</option>
+                {members
+                  .filter((m) => m.profile.id !== me?.profile.id)
+                  .map((m) => (
+                    <option key={m.profile.id} value={m.profile.id}>
+                      {m.profile.fullName}
+                      {m.positions.some(
+                        (p) => p.positionId === swapTarget.positionId,
+                      )
+                        ? ' ★ (Same role)'
+                        : ''}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="mt-3 flex flex-col gap-1 text-xs font-medium">
+              Reason (Optional)
+              <textarea
+                rows={2}
+                value={swapReason}
+                onChange={(e) => setSwapReason(e.target.value)}
+                placeholder="e.g., Family event / Schedule overlap"
+                className="rounded-lg border border-[var(--tacc-border)] bg-[var(--tacc-surface-muted)] px-3 py-2 text-sm"
+              />
+            </label>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSwapTarget(null)}
+                className="rounded-lg border border-[var(--tacc-border)] px-4 py-2 text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy || !swapPeerId}
+                onClick={() => void submitSwapRequest()}
+                className="rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B] disabled:opacity-50"
+              >
+                Send Swap Request
               </button>
             </div>
           </div>

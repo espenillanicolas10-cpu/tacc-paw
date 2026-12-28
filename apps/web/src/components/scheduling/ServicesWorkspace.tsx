@@ -8,6 +8,7 @@ import {
   type ServiceSummary,
 } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
+import { ShareLineupButton } from './ShareLineupModal';
 
 export function ServicesWorkspace() {
   const { actor, me } = useApp();
@@ -236,13 +237,16 @@ export function ServicesWorkspace() {
                       )}
                     </div>
 
-                    <div className="mt-auto flex items-center justify-between border-t border-[var(--tacc-border)] pt-3">
-                      <Link
-                        href={`/services/${svc.id}`}
-                        className="rounded-lg bg-[#F15A24] px-3 py-1.5 text-xs font-semibold text-[#121214] hover:bg-[#FBB03B]"
-                      >
-                        Open Roster Matrix
-                      </Link>
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--tacc-border)] pt-3">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/services/${svc.id}`}
+                          className="rounded-lg bg-[#F15A24] px-3 py-1.5 text-xs font-semibold text-[#121214] hover:bg-[#FBB03B]"
+                        >
+                          Open Roster Matrix
+                        </Link>
+                        <ShareLineupButton serviceId={svc.id} />
+                      </div>
                       {canDelete && (
                         <button
                           type="button"

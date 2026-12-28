@@ -10,6 +10,7 @@ import {
   type ServiceSummary,
 } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
+import { ShareLineupButton } from '@/components/scheduling/ShareLineupModal';
 
 const TEAMS = [
   {
@@ -216,6 +217,7 @@ export default function DashboardPage() {
                       Confirm
                     </button>
                   )}
+                  <ShareLineupButton serviceId={service.id} label="Copy" />
                   <Link
                     href={`/services/${service.id}`}
                     className="rounded-lg border border-[var(--tacc-border)] px-3 py-1 text-xs font-medium hover:border-[#F15A24]"
