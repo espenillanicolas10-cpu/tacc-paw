@@ -18,6 +18,7 @@ import {
   type Position,
   type Profile,
   type RbacActor,
+  type RunItemType,
   type ServiceStatus,
   type SwapStatus,
   type TeamSlug,
@@ -144,6 +145,46 @@ export interface DemoSongMediaRecord {
   createdAt: string;
 }
 
+export interface DemoTemplateItemRecord {
+  id: string;
+  templateId: string;
+  sortOrder: number;
+  itemType: RunItemType;
+  title: string;
+  durationSeconds: number;
+  assigneeLabel: string | null;
+  cueMusic: string | null;
+  cueTech: string | null;
+  cuePresentor: string | null;
+  cueUsher: string | null;
+}
+
+export interface DemoTemplateRecord {
+  id: string;
+  name: string;
+  description: string | null;
+  defaultStart: string | null;
+  items: DemoTemplateItemRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DemoRunOfShowItemRecord {
+  id: string;
+  serviceId: string;
+  sortOrder: number;
+  itemType: RunItemType;
+  title: string;
+  durationSeconds: number;
+  songId: string | null;
+  songKeyOverride: string | null;
+  assigneeLabel: string | null;
+  cueMusic: string | null;
+  cueTech: string | null;
+  cuePresentor: string | null;
+  cueUsher: string | null;
+}
+
 export interface DemoStoreState {
   teams: DemoTeamRecord[];
   positions: Position[];
@@ -156,6 +197,8 @@ export interface DemoStoreState {
   swaps: DemoSwapRecord[];
   songs: DemoSongRecord[];
   songMediaLinks: DemoSongMediaRecord[];
+  templates: DemoTemplateRecord[];
+  runOfShowItems: DemoRunOfShowItemRecord[];
 }
 
 const TEAM_IDS = {
@@ -780,6 +823,256 @@ function createInitialSongMedia(): DemoSongMediaRecord[] {
   ];
 }
 
+function createInitialTemplates(): DemoTemplateRecord[] {
+  return [
+    {
+      id: '30000000-0000-4000-8000-000000000001',
+      name: 'Standard Sunday Service',
+      description:
+        'Default Sunday worship flow with praise, sermon, offering, and closing song.',
+      defaultStart: '09:00',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+      items: [
+        {
+          id: '31000000-0000-4000-8000-000000000001',
+          templateId: '30000000-0000-4000-8000-000000000001',
+          sortOrder: 1,
+          itemType: 'segment',
+          title: 'Pre-Service Countdown & Welcome',
+          durationSeconds: 300,
+          assigneeLabel: 'Host',
+          cueMusic: 'Soft pad in G',
+          cueTech: 'House 60%, BGM fade',
+          cuePresentor: '5-min countdown video',
+          cueUsher: 'Doors open, greet at lobby',
+        },
+        {
+          id: '31000000-0000-4000-8000-000000000002',
+          templateId: '30000000-0000-4000-8000-000000000001',
+          sortOrder: 2,
+          itemType: 'song',
+          title: 'Opening Praise Song',
+          durationSeconds: 300,
+          assigneeLabel: 'Worship Leader',
+          cueMusic: 'Full band upbeat',
+          cueTech: 'Stage bright warm amber',
+          cuePresentor: 'Praise lyrics deck',
+          cueUsher: 'Guide latecomers to rear rows',
+        },
+        {
+          id: '31000000-0000-4000-8000-000000000003',
+          templateId: '30000000-0000-4000-8000-000000000001',
+          sortOrder: 3,
+          itemType: 'song',
+          title: 'Worship Set Song 2',
+          durationSeconds: 360,
+          assigneeLabel: 'Worship Leader',
+          cueMusic: 'Dynamic build into bridge',
+          cueTech: 'Dim house to 20%',
+          cuePresentor: 'Keep lower-thirds clear',
+          cueUsher: 'Hold doors during prayer',
+        },
+        {
+          id: '31000000-0000-4000-8000-000000000004',
+          templateId: '30000000-0000-4000-8000-000000000001',
+          sortOrder: 4,
+          itemType: 'segment',
+          title: 'Announcements & Offering',
+          durationSeconds: 420,
+          assigneeLabel: 'Host',
+          cueMusic: 'Acoustic bed',
+          cueTech: 'Handheld 1 live',
+          cuePresentor: 'Announcements loop',
+          cueUsher: 'Prep offering baskets',
+        },
+        {
+          id: '31000000-0000-4000-8000-000000000005',
+          templateId: '30000000-0000-4000-8000-000000000001',
+          sortOrder: 5,
+          itemType: 'segment',
+          title: 'Sermon / Word',
+          durationSeconds: 2400,
+          assigneeLabel: 'Pastor',
+          cueMusic: 'Keys on standby',
+          cueTech: 'Pulpit mic + record stream',
+          cuePresentor: 'Scripture slides',
+          cueUsher: 'Assist sanctuary seating',
+        },
+        {
+          id: '31000000-0000-4000-8000-000000000006',
+          templateId: '30000000-0000-4000-8000-000000000001',
+          sortOrder: 6,
+          itemType: 'song',
+          title: 'Response & Closing Song',
+          durationSeconds: 360,
+          assigneeLabel: 'Worship Leader',
+          cueMusic: 'Swell pad then full band',
+          cueTech: 'Warm stage wash',
+          cuePresentor: 'Closing lyrics + benediction',
+          cueUsher: 'Reset exits for dismissal',
+        },
+      ],
+    },
+    {
+      id: '30000000-0000-4000-8000-000000000002',
+      name: 'Communion Sunday',
+      description:
+        "First-Sunday template including Lord's Table preparation and communion cues.",
+      defaultStart: '09:00',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+      items: [
+        {
+          id: '32000000-0000-4000-8000-000000000001',
+          templateId: '30000000-0000-4000-8000-000000000002',
+          sortOrder: 1,
+          itemType: 'segment',
+          title: 'Communion Prep & Call to Worship',
+          durationSeconds: 300,
+          assigneeLabel: 'Host',
+          cueMusic: 'Gentle piano instrumental',
+          cueTech: 'Stage warm low',
+          cuePresentor: 'Communion scripture',
+          cueUsher: 'Stage communion trays at aisles',
+        },
+        {
+          id: '32000000-0000-4000-8000-000000000002',
+          templateId: '30000000-0000-4000-8000-000000000002',
+          sortOrder: 2,
+          itemType: 'segment',
+          title: "Serving of the Lord's Table",
+          durationSeconds: 600,
+          assigneeLabel: 'Pastor',
+          cueMusic: 'Reverent acoustic + strings',
+          cueTech: 'Soft amber lighting',
+          cuePresentor: 'Quiet reflection slide',
+          cueUsher: 'Serve elements row by row',
+        },
+      ],
+    },
+    {
+      id: '30000000-0000-4000-8000-000000000003',
+      name: 'Youth / Worship Night',
+      description:
+        'Extended worship set, ministry response, and creative dance showcase.',
+      defaultStart: '18:00',
+      createdAt: SEED_TIMESTAMP,
+      updatedAt: SEED_TIMESTAMP,
+      items: [
+        {
+          id: '33000000-0000-4000-8000-000000000001',
+          templateId: '30000000-0000-4000-8000-000000000003',
+          sortOrder: 1,
+          itemType: 'song',
+          title: 'Extended Worship Set',
+          durationSeconds: 1200,
+          assigneeLabel: 'Worship Leader',
+          cueMusic: 'Full band + dance choreography',
+          cueTech: 'Dynamic lighting cues',
+          cuePresentor: 'Full-screen worship lyrics',
+          cueUsher: 'Clear front aisle for ministry',
+        },
+      ],
+    },
+  ];
+}
+
+function createInitialRunOfShow(): DemoRunOfShowItemRecord[] {
+  return [
+    {
+      id: '35000000-0000-4000-8000-000000000001',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      sortOrder: 1,
+      itemType: 'segment',
+      title: 'Pre-Service Countdown & Welcome',
+      durationSeconds: 300,
+      songId: null,
+      songKeyOverride: null,
+      assigneeLabel: 'Host',
+      cueMusic: 'Soft pad in G',
+      cueTech: 'House 60%, BGM fade',
+      cuePresentor: '5-min countdown video',
+      cueUsher: 'Doors open, greet at lobby',
+    },
+    {
+      id: '35000000-0000-4000-8000-000000000002',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      sortOrder: 2,
+      itemType: 'song',
+      title: 'Flame of Your Grace',
+      durationSeconds: 300,
+      songId: '40000000-0000-4000-8000-000000000001',
+      songKeyOverride: 'A',
+      assigneeLabel: 'Hannah Santos',
+      cueMusic: 'Full band, Capo 2 for Acoustic',
+      cueTech: 'Stage bright warm amber',
+      cuePresentor: 'Verse 1 -> Chorus x2',
+      cueUsher: 'Guide latecomers to rear rows',
+    },
+    {
+      id: '35000000-0000-4000-8000-000000000003',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      sortOrder: 3,
+      itemType: 'song',
+      title: 'Steady Anchor',
+      durationSeconds: 360,
+      songId: '40000000-0000-4000-8000-000000000002',
+      songKeyOverride: null,
+      assigneeLabel: 'Hannah Santos',
+      cueMusic: 'Keys + vocal intro, build at chorus',
+      cueTech: 'Dim house to 20%',
+      cuePresentor: 'Clean lower-thirds for livestream',
+      cueUsher: 'Hold doors during prayer',
+    },
+    {
+      id: '35000000-0000-4000-8000-000000000004',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      sortOrder: 4,
+      itemType: 'segment',
+      title: 'Announcements & Offering',
+      durationSeconds: 420,
+      songId: null,
+      songKeyOverride: null,
+      assigneeLabel: 'Host',
+      cueMusic: 'Acoustic bed',
+      cueTech: 'Handheld 1 live',
+      cuePresentor: 'Announcements deck',
+      cueUsher: 'Pass offering baskets',
+    },
+    {
+      id: '35000000-0000-4000-8000-000000000005',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      sortOrder: 5,
+      itemType: 'segment',
+      title: 'Sermon / Word',
+      durationSeconds: 2400,
+      songId: null,
+      songKeyOverride: null,
+      assigneeLabel: 'Pastor Daniel Reyes',
+      cueMusic: 'Keys standby for altar call',
+      cueTech: 'Pulpit mic + record stream',
+      cuePresentor: 'Scripture slides',
+      cueUsher: 'Sanctuary seating support',
+    },
+    {
+      id: '35000000-0000-4000-8000-000000000006',
+      serviceId: '60000000-0000-4000-8000-000000000001',
+      sortOrder: 6,
+      itemType: 'segment',
+      title: 'Benediction & Dismissal',
+      durationSeconds: 300,
+      songId: null,
+      songKeyOverride: null,
+      assigneeLabel: 'Pastor Daniel Reyes',
+      cueMusic: 'Uplifting outro pad',
+      cueTech: 'House lights 100%',
+      cuePresentor: 'Closing slide',
+      cueUsher: 'Open exit doors',
+    },
+  ];
+}
+
 function createInitialState(): DemoStoreState {
   return {
     teams: createInitialTeams(),
@@ -800,6 +1093,8 @@ function createInitialState(): DemoStoreState {
     swaps: createInitialSwaps(),
     songs: createInitialSongs(),
     songMediaLinks: createInitialSongMedia(),
+    templates: createInitialTemplates(),
+    runOfShowItems: createInitialRunOfShow(),
   };
 }
 

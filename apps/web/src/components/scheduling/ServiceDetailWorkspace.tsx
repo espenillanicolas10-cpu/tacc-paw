@@ -14,6 +14,7 @@ import {
   type TeamWithPositions,
 } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
+import { RunOfShowTab } from '@/components/run-of-show/RunOfShowTab';
 import { ShareLineupButton } from './ShareLineupModal';
 
 interface PendingConflictOverride {
@@ -29,6 +30,7 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
   const { actor, me } = useApp();
 
   const [detail, setDetail] = useState<ServiceDetail | null>(null);
+  const [activeTab, setActiveTab] = useState<'roster' | 'ros'>('roster');
   const [teams, setTeams] = useState<TeamWithPositions[]>([]);
   const [members, setMembers] = useState<MemberDirectoryItem[]>([]);
   const [selectedProfileByPos, setSelectedProfileByPos] = useState<
@@ -312,7 +314,13 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
         >
           ← Back to Services
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/services/${serviceId}/print`}
+            className="rounded-lg border border-[var(--tacc-border)] bg-[var(--tacc-surface)] px-3 py-1.5 text-xs font-semibold hover:border-[#F15A24]"
+          >
+            Print / PDF
+          </Link>
           <ShareLineupButton serviceId={serviceId} />
           {canEditService && (
             <button
@@ -400,7 +408,35 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="flex gap-2 border-b border-[var(--tacc-border)] pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('roster')}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'roster'
+              ? 'bg-[#F15A24] text-[#121214]'
+              : 'border border-[var(--tacc-border)] bg-[var(--tacc-surface)] text-[var(--tacc-text-muted)]'
+          }`}
+        >
+          Roster Matrix
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('ros')}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'ros'
+              ? 'bg-[#F15A24] text-[#121214]'
+              : 'border border-[var(--tacc-border)] bg-[var(--tacc-surface)] text-[var(--tacc-text-muted)]'
+          }`}
+        >
+          Run-of-Show
+        </button>
+      </div>
+
+      {activeTab === 'ros' ? (
+        <RunOfShowTab serviceId={serviceId} />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-3">
         {teams.map((team) => {
           const canManageTeam = actor
             ? can(actor, 'assignment:manage', { teamId: team.id })
@@ -609,6 +645,7 @@ export function ServiceDetailWorkspace({ serviceId }: { serviceId: string }) {
           );
         })}
       </div>
+      )}
 
       {/* Conflict Warning Override Modal */}
       {conflictModal && (
