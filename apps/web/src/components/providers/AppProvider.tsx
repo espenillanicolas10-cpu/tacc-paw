@@ -22,6 +22,8 @@ import {
   type ThemePreference,
 } from '@paw/shared';
 import { loadOfflineSnapshot, saveOfflineSnapshot } from '@/lib/offline/db';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { isDemoModeClientEnabled } from '@/lib/supabase/config';
 
 const THEME_STORAGE_KEY = 'paw_theme';
 const DEMO_COOKIE_NAME = 'paw_demo_persona';
@@ -39,6 +41,7 @@ interface AppContextValue {
   syncingOffline: boolean;
   toggleTheme: () => void;
   switchDemoPersona: (persona: DemoPersona) => Promise<void>;
+  signOut: () => Promise<void>;
   refreshMe: () => Promise<void>;
   refreshUnreadCount: () => Promise<void>;
   syncOfflineSnapshot: () => Promise<OfflineSnapshotData | null>;
@@ -212,6 +215,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [fetchMe],
   );
 
+  const signOut = useCallback(async () => {
+    if (!isDemoModeClientEnabled() || me?.mode === 'supabase') {
+      try {
+        const supabase = createBrowserSupabaseClient();
+        await supabase.auth.signOut();
+      } catch {
+        // Proceed to refresh state even if remote signOut encountered a transient error.
+      }
+    } else {
+      document.cookie = `${DEMO_COOKIE_NAME}=anonymous; path=/; max-age=2592000; SameSite=Lax`;
+    }
+    setMe(null);
+    setUnreadCount(0);
+    await fetchMe();
+  }, [fetchMe, me?.mode]);
+
   const actor = useMemo<RbacActor | null>(() => {
     if (!me) return null;
     return {
@@ -237,6 +256,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       syncingOffline,
       toggleTheme,
       switchDemoPersona,
+      signOut,
       refreshMe: fetchMe,
       refreshUnreadCount,
       syncOfflineSnapshot,
@@ -254,6 +274,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       syncingOffline,
       toggleTheme,
       switchDemoPersona,
+      signOut,
       fetchMe,
       refreshUnreadCount,
       syncOfflineSnapshot,

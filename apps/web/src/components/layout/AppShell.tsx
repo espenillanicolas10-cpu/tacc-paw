@@ -32,6 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     unreadCount,
     lastSyncedAt,
     refreshMe,
+    signOut,
   } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreSheetRef = useRef<HTMLDivElement | null>(null);
@@ -127,15 +128,37 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="mt-4 flex flex-col gap-3 border-t border-[var(--tacc-border)] pt-4">
-          <DemoRoleSwitcher />
+          {me?.mode === 'supabase' ? (
+            <div className="flex flex-col gap-2 rounded-lg border border-[var(--tacc-border)] bg-[var(--tacc-bg)]/60 p-2.5">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[var(--tacc-text)]">
+                  {me.profile.fullName}
+                </p>
+                <p className="truncate text-[11px] capitalize text-[var(--tacc-text-muted)]">
+                  {me.profile.role.replace('_', ' ')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[var(--tacc-border)] px-3 py-1.5 text-xs font-semibold text-[var(--tacc-text)] transition-colors hover:border-[#F15A24] hover:text-[var(--tacc-accent-text)]"
+              >
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <DemoRoleSwitcher />
+          )}
           <div className="flex items-center justify-between gap-2">
             <ThemeToggle />
-            <Link
-              href="/login"
-              className="inline-flex min-h-8 items-center rounded-md px-2 text-xs font-medium text-[var(--tacc-text-muted)] transition-colors hover:bg-[var(--tacc-surface-muted)] hover:text-[var(--tacc-accent-text)]"
-            >
-              Auth Pages
-            </Link>
+            {me?.mode !== 'supabase' && (
+              <Link
+                href="/login"
+                className="inline-flex min-h-8 items-center rounded-md px-2 text-xs font-medium text-[var(--tacc-text-muted)] transition-colors hover:bg-[var(--tacc-surface-muted)] hover:text-[var(--tacc-accent-text)]"
+              >
+                Auth Pages
+              </Link>
+            )}
           </div>
         </div>
       </aside>
@@ -155,9 +178,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="text-sm font-bold">PAW</span>
         </Link>
         <div className="flex items-center gap-2">
-          <div className="w-36">
-            <DemoRoleSwitcher compact />
-          </div>
+          {me?.mode === 'supabase' ? (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="inline-flex min-h-11 items-center rounded-lg border border-[var(--tacc-border)] px-3 text-xs font-semibold text-[var(--tacc-text)] hover:border-[#F15A24]"
+            >
+              Sign Out
+            </button>
+          ) : (
+            <div className="w-36">
+              <DemoRoleSwitcher compact />
+            </div>
+          )}
           <ThemeToggle />
         </div>
       </header>
@@ -215,12 +248,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 Open Pending Page
               </Link>
-              <Link
-                href="/login"
-                className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
-              >
-                Switch / Sign In
-              </Link>
+              {me?.mode === 'supabase' ? (
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
+                >
+                  Sign Out
+                </button>
+              ) : (
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
+                >
+                  Switch / Sign In
+                </Link>
+              )}
             </div>
           </div>
         ) : isSuspended ? (
@@ -237,12 +280,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               Please contact a Ministry Admin if you believe this is an error.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/login"
-                className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
-              >
-                Switch / Sign In
-              </Link>
+              {me?.mode === 'supabase' ? (
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
+                >
+                  Sign Out
+                </button>
+              ) : (
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
+                >
+                  Switch / Sign In
+                </Link>
+              )}
             </div>
           </div>
         ) : isUnauthenticated ? (

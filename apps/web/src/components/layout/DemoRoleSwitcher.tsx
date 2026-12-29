@@ -2,6 +2,7 @@
 
 import { DEMO_PERSONAS, type DemoPersona } from '@paw/shared';
 import { useApp } from '@/components/providers/AppProvider';
+import { isDemoModeClientEnabled } from '@/lib/supabase/config';
 
 const PERSONA_LABELS: Record<DemoPersona, string> = {
   admin: 'Ministry Admin',
@@ -16,7 +17,7 @@ export function DemoRoleSwitcher({ compact = false }: { compact?: boolean }) {
   const { me, loading, switchDemoPersona } = useApp();
   const activePersona = me?.demoPersona ?? 'admin';
 
-  if (me && me.mode !== 'demo') {
+  if (!isDemoModeClientEnabled() || (me && me.mode !== 'demo')) {
     return null;
   }
 

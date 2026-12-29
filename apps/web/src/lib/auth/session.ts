@@ -12,6 +12,15 @@ import {
 import { ApiHttpError } from '@/lib/api/errors';
 import { jsonError } from '@/lib/api/response';
 import { getDemoPersonaMe } from '@/lib/demo/store';
+import {
+  hasSupabaseConfig,
+  isDemoModeClientEnabled,
+} from '@/lib/supabase/config';
+import { loadSupabaseMe } from '@/lib/supabase/mappers';
+import {
+  createRequestSupabaseClient,
+  hasSupabaseAuthCookieOrBearer,
+} from '@/lib/supabase/server';
 
 export { ApiHttpError };
 
@@ -41,13 +50,7 @@ function readCookie(cookieHeader: string | null, name: string): string | null {
 }
 
 export function isDemoModeEnabled(): boolean {
-  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'false') {
-    return false;
-  }
-  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
-    return true;
-  }
-  return process.env.NODE_ENV !== 'production';
+  return isDemoModeClientEnabled();
 }
 
 export function resolveSession(request: Request): ResolvedSession | null {
@@ -103,8 +106,69 @@ export function resolveSession(request: Request): ResolvedSession | null {
   return { actor, me, demoPersona: persona };
 }
 
+export async function resolveSessionAsync(
+  request: Request,
+): Promise<ResolvedSession | null> {
+  if (isDemoModeEnabled()) {
+    return resolveSession(request);
+  }
+
+  if (!hasSupabaseConfig() || !hasSupabaseAuthCookieOrBearer(request)) {
+    return null;
+  }
+
+  const supabase = createRequestSupabaseClient(request);
+  let userId: string | null = null;
+
+  try {
+    const { data, error } = await supabase.auth.getClaims();
+    if (!error && typeof data?.claims?.sub === 'string' && data.claims.sub) {
+      userId = data.claims.sub;
+    }
+  } catch {
+    userId = null;
+  }
+
+  if (!userId) {
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user?.id) {
+      return null;
+    }
+    userId = userData.user.id;
+  }
+
+  const me = await loadSupabaseMe(supabase, userId);
+  if (!me) {
+    return null;
+  }
+
+  const actor: RbacActor = {
+    id: me.profile.id,
+    role: me.profile.role,
+    status: me.profile.status,
+    ledTeamIds: me.ledTeamIds,
+    ledTeamSlugs: me.ledTeamSlugs,
+  };
+
+  return { actor, me };
+}
+
 export function requireAuth(request: Request): ResolvedSession {
   const session = resolveSession(request);
+  if (!session) {
+    throw new ApiHttpError(
+      401,
+      'UNAUTHENTICATED',
+      'Authentication required. Please sign in to continue.',
+    );
+  }
+  return session;
+}
+
+export async function requireAuthAsync(
+  request: Request,
+): Promise<ResolvedSession> {
+  const session = await resolveSessionAsync(request);
   if (!session) {
     throw new ApiHttpError(
       401,
