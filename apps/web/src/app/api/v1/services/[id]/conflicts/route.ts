@@ -5,9 +5,11 @@ import {
   assertCan,
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { checkDemoServiceConflicts } from '@/lib/demo/scheduling';
+import { checkSupabaseServiceConflicts } from '@/lib/supabase/scheduling';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +19,7 @@ export async function GET(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
     assertCan(session.actor, 'blockout:view_all');
 
@@ -29,12 +31,20 @@ export async function GET(
       positionId: url.searchParams.get('positionId') ?? undefined,
     });
 
-    const report = checkDemoServiceConflicts(
-      serviceId,
-      query.profileId,
-      session.actor,
-      query.positionId,
-    );
+    const report = session.demoPersona
+      ? checkDemoServiceConflicts(
+          serviceId,
+          query.profileId,
+          session.actor,
+          query.positionId,
+        )
+      : await checkSupabaseServiceConflicts(
+          createRequestSupabaseClient(request),
+          serviceId,
+          query.profileId,
+          session.actor,
+          query.positionId,
+        );
     return jsonSuccess(report, conflictsCheckDataSchema, { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);

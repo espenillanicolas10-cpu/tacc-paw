@@ -8,16 +8,18 @@ import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { createDemoSwap, listDemoSwaps } from '@/lib/demo/swaps';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
+import { createSupabaseSwap, listSupabaseSwaps } from '@/lib/supabase/swaps';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const url = new URL(request.url);
@@ -26,7 +28,13 @@ export async function GET(request: Request): Promise<Response> {
       status: url.searchParams.get('status') ?? undefined,
     });
 
-    const items = listDemoSwaps(session.actor, query);
+    const items = session.demoPersona
+      ? listDemoSwaps(session.actor, query)
+      : await listSupabaseSwaps(
+          createRequestSupabaseClient(request),
+          session.actor,
+          query,
+        );
     return jsonSuccess(items, z.array(swapRequestSchema), { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);
@@ -36,12 +44,18 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const body: unknown = await request.json();
     const input = createSwapRequestSchema.parse(body);
-    const created = createDemoSwap(session.actor, input);
+    const created = session.demoPersona
+      ? createDemoSwap(session.actor, input)
+      : await createSupabaseSwap(
+          createRequestSupabaseClient(request),
+          session.actor,
+          input,
+        );
 
     return jsonSuccess(created, swapRequestSchema, { status: 201, requestId });
   } catch (error) {

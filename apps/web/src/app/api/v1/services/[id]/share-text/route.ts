@@ -4,9 +4,11 @@ import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { getDemoServiceShareText } from '@/lib/demo/swaps';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
+import { getSupabaseServiceShareText } from '@/lib/supabase/swaps';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +18,7 @@ export async function GET(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
@@ -31,7 +33,14 @@ export async function GET(
           : includeRehearsalParam !== 'false',
     });
 
-    const data = getDemoServiceShareText(serviceId, session.actor, query);
+    const data = session.demoPersona
+      ? getDemoServiceShareText(serviceId, session.actor, query)
+      : await getSupabaseServiceShareText(
+          createRequestSupabaseClient(request),
+          serviceId,
+          session.actor,
+          query,
+        );
     return jsonSuccess(data, shareTextDataSchema, { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);

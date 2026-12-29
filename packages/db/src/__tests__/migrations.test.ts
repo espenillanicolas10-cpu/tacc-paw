@@ -81,7 +81,7 @@ const EXPECTED_DEFAULT_POSITIONS = [
 ];
 
 describe('@paw/db migrations & seed', () => {
-  it('contains sequential NNNN_snake_case.sql migrations 0000..0009', () => {
+  it('contains sequential NNNN_snake_case.sql migrations 0000..0010', () => {
     expect(existsSync(migrationsDir)).toBe(true);
 
     const files = readdirSync(migrationsDir)
@@ -99,7 +99,25 @@ describe('@paw/db migrations & seed', () => {
       '0007_harden_rls_round2.sql',
       '0008_lock_down_security_definer_functions.sql',
       '0009_add_profile_suspension_reason.sql',
+      '0010_swap_assignment_sync_triggers.sql',
     ]);
+  });
+
+  it('adds atomic swap-to-assignment sync triggers and revokes execute in 0010', () => {
+    const sql = readFileSync(
+      resolve(migrationsDir, '0010_swap_assignment_sync_triggers.sql'),
+      'utf8',
+    );
+    expect(sql).toContain('previous_assignment_status assignment_status NOT NULL DEFAULT');
+    expect(sql).toContain("current_setting('app.bypass_assignment_guard', true) = 'on'");
+    expect(sql).toContain('public.sync_swap_insert()');
+    expect(sql).toContain('public.sync_swap_status_to_assignment()');
+    expect(sql).toContain('trg_sync_swap_insert');
+    expect(sql).toContain('trg_sync_swap_status_to_assignment');
+    expect(sql).toContain('REVOKE ALL ON FUNCTION public.sync_swap_insert() FROM PUBLIC, anon, authenticated;');
+    expect(sql).toContain(
+      'REVOKE ALL ON FUNCTION public.sync_swap_status_to_assignment() FROM PUBLIC, anon, authenticated;',
+    );
   });
 
   it('adds suspension_reason column and guards it in guard_profiles_update in 0009', () => {

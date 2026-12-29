@@ -770,6 +770,7 @@ export type Database = {
           lead_reviewer_id: string | null
           peer_note: string | null
           peer_responded_at: string | null
+          previous_assignment_status: Database["public"]["Enums"]["assignment_status"]
           reason: string | null
           requester_id: string
           status: Database["public"]["Enums"]["swap_status"]
@@ -786,6 +787,7 @@ export type Database = {
           lead_reviewer_id?: string | null
           peer_note?: string | null
           peer_responded_at?: string | null
+          previous_assignment_status?: Database["public"]["Enums"]["assignment_status"]
           reason?: string | null
           requester_id: string
           status?: Database["public"]["Enums"]["swap_status"]
@@ -801,6 +803,7 @@ export type Database = {
           lead_reviewer_id?: string | null
           peer_note?: string | null
           peer_responded_at?: string | null
+          previous_assignment_status?: Database["public"]["Enums"]["assignment_status"]
           reason?: string | null
           requester_id?: string
           status?: Database["public"]["Enums"]["swap_status"]
