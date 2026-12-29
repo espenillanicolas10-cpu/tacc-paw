@@ -42,6 +42,7 @@ export function mapProfileRowToProfile(row: ProfileRow): Profile {
     pushAlerts: row.push_alerts,
     approvedBy: row.approved_by,
     approvedAt: row.approved_at ? toIsoTimestamp(row.approved_at) : null,
+    suspensionReason: row.suspension_reason,
     createdAt: toIsoTimestamp(row.created_at),
     updatedAt: toIsoTimestamp(row.updated_at),
   };

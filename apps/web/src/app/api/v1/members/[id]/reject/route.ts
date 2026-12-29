@@ -8,9 +8,11 @@ import {
   assertCan,
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { rejectDemoMember } from '@/lib/demo/store';
+import { rejectSupabaseMember } from '@/lib/supabase/directory';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +22,7 @@ export async function POST(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
     assertCan(session.actor, 'member:approve');
 
@@ -29,7 +31,14 @@ export async function POST(
     const raw = await request.text();
     const body = raw.trim() ? (JSON.parse(raw) as unknown) : {};
     const input = rejectMemberRequestSchema.parse(body);
-    const updated = rejectDemoMember(memberId, session.actor.id, input.reason);
+    const updated = session.demoPersona
+      ? rejectDemoMember(memberId, session.actor.id, input.reason)
+      : await rejectSupabaseMember(
+          createRequestSupabaseClient(request),
+          memberId,
+          session.actor.id,
+          input.reason,
+        );
 
     return jsonSuccess(updated, memberDirectoryItemSchema, { requestId });
   } catch (error) {

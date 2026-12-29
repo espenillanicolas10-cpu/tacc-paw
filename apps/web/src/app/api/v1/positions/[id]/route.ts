@@ -9,9 +9,14 @@ import {
   assertCan,
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { archiveDemoPosition, updateDemoPosition } from '@/lib/demo/store';
+import {
+  archiveSupabasePosition,
+  updateSupabasePosition,
+} from '@/lib/supabase/directory';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +26,7 @@ export async function PATCH(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
     assertCan(session.actor, 'position:manage');
 
@@ -29,7 +34,13 @@ export async function PATCH(
     const positionId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = updatePositionRequestSchema.parse(body);
-    const updated = updateDemoPosition(positionId, input);
+    const updated = session.demoPersona
+      ? updateDemoPosition(positionId, input)
+      : await updateSupabasePosition(
+          createRequestSupabaseClient(request),
+          positionId,
+          input,
+        );
 
     return jsonSuccess(updated, positionSchema, { requestId });
   } catch (error) {
@@ -43,12 +54,18 @@ export async function DELETE(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
     assertCan(session.actor, 'position:manage');
 
     const { id } = await context.params;
-    const archived = archiveDemoPosition(parseUuidParam(id));
+    const positionId = parseUuidParam(id);
+    const archived = session.demoPersona
+      ? archiveDemoPosition(positionId)
+      : await archiveSupabasePosition(
+          createRequestSupabaseClient(request),
+          positionId,
+        );
 
     return jsonSuccess(archived, archivePositionDataSchema, { requestId });
   } catch (error) {

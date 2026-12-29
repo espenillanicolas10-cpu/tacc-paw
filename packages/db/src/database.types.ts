@@ -247,6 +247,7 @@ export type Database = {
           push_alerts: boolean
           role: Database["public"]["Enums"]["ministry_role"]
           status: Database["public"]["Enums"]["account_status"]
+          suspension_reason: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -264,6 +265,7 @@ export type Database = {
           push_alerts?: boolean
           role?: Database["public"]["Enums"]["ministry_role"]
           status?: Database["public"]["Enums"]["account_status"]
+          suspension_reason?: string | null
           updated_at?: string
         }
         Update: {
@@ -280,6 +282,7 @@ export type Database = {
           push_alerts?: boolean
           role?: Database["public"]["Enums"]["ministry_role"]
           status?: Database["public"]["Enums"]["account_status"]
+          suspension_reason?: string | null
           updated_at?: string
         }
         Relationships: [

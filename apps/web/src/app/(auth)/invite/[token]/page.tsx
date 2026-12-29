@@ -12,10 +12,12 @@ import {
 import { DemoRoleSwitcher } from '@/components/layout/DemoRoleSwitcher';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { useApp } from '@/components/providers/AppProvider';
+import { isDemoModeClientEnabled } from '@/lib/supabase/config';
 
 export default function InvitePage() {
   const { token } = useParams<{ token: string }>();
   const { me, refreshMe } = useApp();
+  const demoMode = isDemoModeClientEnabled();
 
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -144,15 +146,51 @@ export default function InvitePage() {
           </div>
         ) : null}
 
-        <div className="mt-4 rounded-xl border border-[var(--tacc-border)] bg-[var(--tacc-surface-muted)]/40 p-3">
-          <DemoRoleSwitcher />
-          {me && (
-            <p className="mt-2 text-xs text-[var(--tacc-text-muted)]">
-              Redeeming as <strong>{me.profile.fullName}</strong> (
-              {me.profile.status})
+        {demoMode ? (
+          <div className="mt-4 rounded-xl border border-[var(--tacc-border)] bg-[var(--tacc-surface-muted)]/40 p-3">
+            <DemoRoleSwitcher />
+            {me && (
+              <p className="mt-2 text-xs text-[var(--tacc-text-muted)]">
+                Redeeming as <strong>{me.profile.fullName}</strong> (
+                {me.profile.status})
+              </p>
+            )}
+          </div>
+        ) : me ? (
+          <div className="mt-4 rounded-xl border border-[var(--tacc-border)] bg-[var(--tacc-surface-muted)]/40 p-3">
+            <p className="text-xs text-[var(--tacc-text-muted)]">
+              Redeeming as{' '}
+              <strong className="text-[var(--tacc-text)]">
+                {me.profile.fullName}
+              </strong>{' '}
+              ({me.profile.status})
             </p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-col gap-2 rounded-xl border border-[#FBB03B]/30 bg-[#FBB03B]/10 p-3 text-xs text-[var(--tacc-text)]">
+            <p className="font-semibold text-[var(--tacc-amber-text)]">
+              Sign in to accept this invite
+            </p>
+            <p className="text-[var(--tacc-text-muted)]">
+              Sign in with an existing account or create a new volunteer account
+              first, then return to this invite link.
+            </p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <Link
+                href="/login"
+                className="inline-flex min-h-9 items-center rounded-lg bg-[#F15A24] px-3 py-1.5 text-xs font-semibold text-[#121214] hover:bg-[#FBB03B]"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/signup"
+                className="inline-flex min-h-9 items-center rounded-lg border border-[var(--tacc-border)] px-3 py-1.5 text-xs font-medium hover:border-[#F15A24]"
+              >
+                Create Account
+              </Link>
+            </div>
+          </div>
+        )}
 
         {message && (
           <div
@@ -167,7 +205,7 @@ export default function InvitePage() {
         )}
 
         <div className="mt-6 flex flex-col gap-3">
-          {preview?.status === 'active' && (
+          {preview?.status === 'active' && (demoMode || me) && (
             <button
               type="button"
               disabled={busy}

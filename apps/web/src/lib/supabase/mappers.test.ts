@@ -16,6 +16,7 @@ const SAMPLE_PROFILE_ROW: Database['public']['Tables']['profiles']['Row'] = {
   push_alerts: false,
   approved_by: '20000000-0000-4000-8000-000000000001',
   approved_at: '2026-12-29T05:10:00+00:00',
+  suspension_reason: null,
   created_at: '2026-12-29T05:00:00.123456+00:00',
   updated_at: '2026-12-29T05:15:30+00:00',
 };

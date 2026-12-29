@@ -81,7 +81,7 @@ const EXPECTED_DEFAULT_POSITIONS = [
 ];
 
 describe('@paw/db migrations & seed', () => {
-  it('contains sequential NNNN_snake_case.sql migrations 0000..0008', () => {
+  it('contains sequential NNNN_snake_case.sql migrations 0000..0009', () => {
     expect(existsSync(migrationsDir)).toBe(true);
 
     const files = readdirSync(migrationsDir)
@@ -98,7 +98,22 @@ describe('@paw/db migrations & seed', () => {
       '0006_harden_rls_and_column_guards.sql',
       '0007_harden_rls_round2.sql',
       '0008_lock_down_security_definer_functions.sql',
+      '0009_add_profile_suspension_reason.sql',
     ]);
+  });
+
+  it('adds suspension_reason column and guards it in guard_profiles_update in 0009', () => {
+    const sql = readFileSync(
+      resolve(migrationsDir, '0009_add_profile_suspension_reason.sql'),
+      'utf8',
+    );
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS suspension_reason text');
+    expect(sql).toContain('char_length(suspension_reason) <= 240');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.guard_profiles_update()');
+    expect(sql).toContain('NEW.suspension_reason IS DISTINCT FROM OLD.suspension_reason');
+    expect(sql).toContain(
+      'REVOKE ALL ON FUNCTION public.guard_profiles_update() FROM PUBLIC, anon, authenticated;',
+    );
   });
 
   it('locks down SECURITY DEFINER execute grants, sets search_path, and adds auth signup trigger in 0008', () => {

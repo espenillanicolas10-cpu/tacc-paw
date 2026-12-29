@@ -5,16 +5,18 @@ import {
   ApiHttpError,
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { listDemoMembers } from '@/lib/demo/store';
+import { listSupabaseMembers } from '@/lib/supabase/directory';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const url = new URL(request.url);
@@ -36,10 +38,18 @@ export async function GET(request: Request): Promise<Response> {
       );
     }
 
-    const result = listDemoMembers(query, isAdmin, {
+    const viewer = {
       id: session.actor.id,
       canViewPhones: session.actor.role !== 'member',
-    });
+    };
+    const result = session.demoPersona
+      ? listDemoMembers(query, isAdmin, viewer)
+      : await listSupabaseMembers(
+          createRequestSupabaseClient(request),
+          query,
+          isAdmin,
+          viewer,
+        );
     return jsonSuccess(result, membersListDataSchema, {
       requestId,
       meta: {
