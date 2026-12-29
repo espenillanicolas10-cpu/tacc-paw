@@ -9,16 +9,18 @@ import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { createDemoSong, listDemoSongs } from '@/lib/demo/songs';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
+import { createSupabaseSong, listSupabaseSongs } from '@/lib/supabase/songs';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const url = new URL(request.url);
@@ -30,7 +32,9 @@ export async function GET(request: Request): Promise<Response> {
       pageSize: parseOptionalPositiveIntParam(url.searchParams.get('pageSize')),
     });
 
-    const data = listDemoSongs(query);
+    const data = session.demoPersona
+      ? listDemoSongs(query)
+      : await listSupabaseSongs(createRequestSupabaseClient(request), query);
     return jsonSuccess(data, songsListDataSchema, {
       requestId,
       meta: {
@@ -47,12 +51,18 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const body: unknown = await request.json();
     const input = createSongRequestSchema.parse(body);
-    const created = createDemoSong(session.actor, input);
+    const created = session.demoPersona
+      ? createDemoSong(session.actor, input)
+      : await createSupabaseSong(
+          createRequestSupabaseClient(request),
+          session.actor,
+          input,
+        );
 
     return jsonSuccess(created, songDetailSchema, { status: 201, requestId });
   } catch (error) {

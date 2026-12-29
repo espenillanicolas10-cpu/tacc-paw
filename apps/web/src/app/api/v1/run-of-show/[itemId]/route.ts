@@ -8,12 +8,17 @@ import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import {
   deleteDemoRunOfShowItem,
   updateDemoRunOfShowItem,
 } from '@/lib/demo/run-of-show';
+import {
+  deleteSupabaseRunOfShowItem,
+  updateSupabaseRunOfShowItem,
+} from '@/lib/supabase/run-of-show';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,14 +28,21 @@ export async function PATCH(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { itemId } = await context.params;
     const validItemId = parseUuidParam(itemId, 'itemId');
     const body: unknown = await request.json();
     const input = updateRunOfShowItemRequestSchema.parse(body);
-    const updated = updateDemoRunOfShowItem(validItemId, session.actor, input);
+    const updated = session.demoPersona
+      ? updateDemoRunOfShowItem(validItemId, session.actor, input)
+      : await updateSupabaseRunOfShowItem(
+          createRequestSupabaseClient(request),
+          validItemId,
+          session.actor,
+          input,
+        );
 
     return jsonSuccess(updated, runOfShowItemSchema, { requestId });
   } catch (error) {
@@ -44,14 +56,18 @@ export async function DELETE(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { itemId } = await context.params;
-    const deleted = deleteDemoRunOfShowItem(
-      parseUuidParam(itemId, 'itemId'),
-      session.actor,
-    );
+    const validItemId = parseUuidParam(itemId, 'itemId');
+    const deleted = session.demoPersona
+      ? deleteDemoRunOfShowItem(validItemId, session.actor)
+      : await deleteSupabaseRunOfShowItem(
+          createRequestSupabaseClient(request),
+          validItemId,
+          session.actor,
+        );
 
     return jsonSuccess(deleted, deleteResourceDataSchema, { requestId });
   } catch (error) {

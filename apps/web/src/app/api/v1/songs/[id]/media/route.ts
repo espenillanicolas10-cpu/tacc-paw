@@ -8,9 +8,11 @@ import {
   ApiHttpError,
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { addDemoSongMedia } from '@/lib/demo/songs';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
+import { addSupabaseSongMedia } from '@/lib/supabase/songs';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +22,7 @@ export async function POST(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
@@ -45,7 +47,14 @@ export async function POST(
       }
       throw parsed.error;
     }
-    const created = addDemoSongMedia(songId, session.actor, parsed.data);
+    const created = session.demoPersona
+      ? addDemoSongMedia(songId, session.actor, parsed.data)
+      : await addSupabaseSongMedia(
+          createRequestSupabaseClient(request),
+          songId,
+          session.actor,
+          parsed.data,
+        );
 
     return jsonSuccess(created, songMediaLinkSchema, {
       status: 201,

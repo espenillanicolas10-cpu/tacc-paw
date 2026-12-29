@@ -4,9 +4,11 @@ import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { getDemoSongLyrics } from '@/lib/demo/songs';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
+import { getSupabaseSongLyrics } from '@/lib/supabase/songs';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +18,7 @@ export async function GET(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
@@ -29,10 +31,17 @@ export async function GET(
         url.searchParams.get('includeSectionHeaders') !== 'false',
     });
 
-    const lyrics = getDemoSongLyrics(songId, {
+    const lyricsOptions = {
       key: query.key,
       includeSectionHeaders: query.includeSectionHeaders,
-    });
+    };
+    const lyrics = session.demoPersona
+      ? getDemoSongLyrics(songId, lyricsOptions)
+      : await getSupabaseSongLyrics(
+          createRequestSupabaseClient(request),
+          songId,
+          lyricsOptions,
+        );
     return jsonSuccess(lyrics, songLyricsDataSchema, { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);

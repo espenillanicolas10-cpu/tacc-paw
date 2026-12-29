@@ -81,7 +81,7 @@ const EXPECTED_DEFAULT_POSITIONS = [
 ];
 
 describe('@paw/db migrations & seed', () => {
-  it('contains sequential NNNN_snake_case.sql migrations 0000..0010', () => {
+  it('contains sequential NNNN_snake_case.sql migrations 0000..0011', () => {
     expect(existsSync(migrationsDir)).toBe(true);
 
     const files = readdirSync(migrationsDir)
@@ -100,7 +100,27 @@ describe('@paw/db migrations & seed', () => {
       '0008_lock_down_security_definer_functions.sql',
       '0009_add_profile_suspension_reason.sql',
       '0010_swap_assignment_sync_triggers.sql',
+      '0011_ros_template_rpc_guards.sql',
     ]);
+  });
+
+  it('adds cue guard RPC bypass and atomic ROS reorder RPC in 0011', () => {
+    const sql = readFileSync(
+      resolve(migrationsDir, '0011_ros_template_rpc_guards.sql'),
+      'utf8',
+    );
+    expect(sql).toContain("current_setting('app.bypass_cue_guard', true) = 'on'");
+    expect(sql).toContain('public.reorder_run_of_show_items(');
+    expect(sql).toContain('WITH ORDINALITY');
+    expect(sql).toContain(
+      'REVOKE ALL ON FUNCTION public.guard_ros_cue_columns() FROM PUBLIC, anon, authenticated;',
+    );
+    expect(sql).toContain(
+      'REVOKE ALL ON FUNCTION public.reorder_run_of_show_items(uuid, uuid[]) FROM PUBLIC, anon;',
+    );
+    expect(sql).toContain(
+      'GRANT EXECUTE ON FUNCTION public.reorder_run_of_show_items(uuid, uuid[]) TO authenticated;',
+    );
   });
 
   it('adds atomic swap-to-assignment sync triggers and revokes execute in 0010', () => {

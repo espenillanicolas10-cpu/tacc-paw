@@ -8,13 +8,19 @@ import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import {
   deleteDemoSong,
   getDemoSongDetail,
   updateDemoSong,
 } from '@/lib/demo/songs';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
+import {
+  deleteSupabaseSong,
+  getSupabaseSongDetail,
+  updateSupabaseSong,
+} from '@/lib/supabase/songs';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,11 +30,17 @@ export async function GET(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
-    const song = getDemoSongDetail(parseUuidParam(id));
+    const songId = parseUuidParam(id);
+    const song = session.demoPersona
+      ? getDemoSongDetail(songId)
+      : await getSupabaseSongDetail(
+          createRequestSupabaseClient(request),
+          songId,
+        );
     return jsonSuccess(song, songDetailSchema, { requestId });
   } catch (error) {
     return handleRouteError(error, requestId);
@@ -41,14 +53,21 @@ export async function PATCH(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
     const songId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = updateSongRequestSchema.parse(body);
-    const updated = updateDemoSong(songId, session.actor, input);
+    const updated = session.demoPersona
+      ? updateDemoSong(songId, session.actor, input)
+      : await updateSupabaseSong(
+          createRequestSupabaseClient(request),
+          songId,
+          session.actor,
+          input,
+        );
 
     return jsonSuccess(updated, songDetailSchema, { requestId });
   } catch (error) {
@@ -62,11 +81,18 @@ export async function DELETE(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
-    const deleted = deleteDemoSong(parseUuidParam(id), session.actor);
+    const songId = parseUuidParam(id);
+    const deleted = session.demoPersona
+      ? deleteDemoSong(songId, session.actor)
+      : await deleteSupabaseSong(
+          createRequestSupabaseClient(request),
+          songId,
+          session.actor,
+        );
 
     return jsonSuccess(deleted, deleteResourceDataSchema, { requestId });
   } catch (error) {

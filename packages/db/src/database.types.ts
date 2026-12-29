@@ -937,6 +937,10 @@ export type Database = {
         Returns: boolean
       }
       is_team_lead_of: { Args: { target_team_id: string }; Returns: boolean }
+      reorder_run_of_show_items: {
+        Args: { p_ordered_ids: string[]; p_service_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       account_status: "pending_approval" | "active" | "suspended"

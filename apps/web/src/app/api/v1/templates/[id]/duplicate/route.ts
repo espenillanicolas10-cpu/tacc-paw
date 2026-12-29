@@ -8,9 +8,11 @@ import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import {
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { duplicateDemoTemplate } from '@/lib/demo/run-of-show';
+import { duplicateSupabaseTemplate } from '@/lib/supabase/run-of-show';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +22,7 @@ export async function POST(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
@@ -37,7 +39,14 @@ export async function POST(
     }
 
     const input = duplicateTemplateRequestSchema.parse(parsedBody);
-    const created = duplicateDemoTemplate(templateId, session.actor, input);
+    const created = session.demoPersona
+      ? duplicateDemoTemplate(templateId, session.actor, input)
+      : await duplicateSupabaseTemplate(
+          createRequestSupabaseClient(request),
+          templateId,
+          session.actor,
+          input,
+        );
 
     return jsonSuccess(created, serviceTemplateSchema, {
       status: 201,

@@ -9,9 +9,11 @@ import {
   ApiHttpError,
   handleRouteError,
   requireActiveStatus,
-  requireAuth,
+  requireAuthAsync,
 } from '@/lib/auth/session';
 import { notifyDemoServiceTeam } from '@/lib/demo/notifications';
+import { notifySupabaseServiceTeam } from '@/lib/supabase/notifications';
+import { createRequestSupabaseClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +23,7 @@ export async function POST(
 ): Promise<Response> {
   const requestId = resolveRequestId(request);
   try {
-    const session = requireAuth(request);
+    const session = await requireAuthAsync(request);
     requireActiveStatus(session.actor);
 
     const { id } = await context.params;
@@ -40,7 +42,14 @@ export async function POST(
     const raw = await request.text();
     const body = raw.trim() ? (JSON.parse(raw) as unknown) : {};
     const input = sendServiceNotifyRequestSchema.parse(body);
-    const result = await notifyDemoServiceTeam(serviceId, session.actor, input);
+    const result = session.demoPersona
+      ? await notifyDemoServiceTeam(serviceId, session.actor, input)
+      : await notifySupabaseServiceTeam(
+          createRequestSupabaseClient(request),
+          serviceId,
+          session.actor,
+          input,
+        );
 
     return jsonSuccess(result, sendServiceNotifyDataSchema, { requestId });
   } catch (error) {
