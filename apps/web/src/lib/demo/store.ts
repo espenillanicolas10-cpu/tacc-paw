@@ -1656,10 +1656,29 @@ export function updateDemoMemberPositions(
   actor: RbacActor,
   input: UpdateMemberPositionsRequest,
 ): MemberDirectoryItem {
+  if (actor.role !== 'ministry_admin' && actor.role !== 'team_lead') {
+    throw new ApiHttpError(
+      403,
+      'FORBIDDEN_ROLE',
+      'Only Ministry Admins and Team Leads can edit member positions.',
+    );
+  }
   const store = getStore();
   const record = store.members.find((m) => m.profile.id === id);
   if (!record) {
     throw new ApiHttpError(404, 'NOT_FOUND', 'Member not found.');
+  }
+  if (record.profile.status !== 'active') {
+    if (actor.role !== 'ministry_admin') {
+      throw new ApiHttpError(404, 'NOT_FOUND', 'Member not found.');
+    }
+    if (record.profile.status === 'suspended') {
+      throw new ApiHttpError(
+        409,
+        'INVALID_STATE_TRANSITION',
+        'Cannot modify positions of a suspended account.',
+      );
+    }
   }
 
   const uniqueRequested = Array.from(new Set(input.positionIds));

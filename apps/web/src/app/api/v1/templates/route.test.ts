@@ -146,4 +146,84 @@ describe('Templates API integration (/api/v1/templates)', () => {
       'VALIDATION_ERROR',
     );
   });
+
+  it('prevents erasing or duplicating unowned cues and leaves template unmutated on 403 (H2)', async () => {
+    const listRes = await GET(
+      new Request('http://localhost/api/v1/templates', {
+        headers: { 'x-paw-demo-persona': 'admin' },
+      }),
+    );
+    const std = templatesListResponseSchema
+      .parse(await listRes.json())
+      .data.find((t) => t.name === 'Standard Sunday Service')!;
+    const origName = std.name;
+
+    // Attempt to wipe Tech cues while also renaming the template
+    const wipeItems = std.items.map((item) => ({
+      itemType: item.itemType,
+      title: item.title,
+      durationSeconds: item.durationSeconds,
+      assigneeLabel: item.assigneeLabel,
+      cueMusic: item.cueMusic,
+      cueTech: null,
+      cuePresentor: item.cuePresentor,
+      cueUsher: item.cueUsher,
+    }));
+    const wipeRes = await PATCH(
+      new Request(`http://localhost/api/v1/templates/${std.id}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({ name: 'Should Not Stick', items: wipeItems }),
+      }),
+      { params: Promise.resolve({ id: std.id }) },
+    );
+    expect(wipeRes.status).toBe(403);
+    expect(apiErrorResponseSchema.parse(await wipeRes.json()).error.code).toBe(
+      'FORBIDDEN_TEAM_SCOPE',
+    );
+
+    // Confirm atomic rollback: name was NOT mutated
+    const afterList = templatesListResponseSchema.parse(
+      await (
+        await GET(
+          new Request('http://localhost/api/v1/templates', {
+            headers: { 'x-paw-demo-persona': 'admin' },
+          }),
+        )
+      ).json(),
+    ).data;
+    expect(afterList.find((t) => t.id === std.id)?.name).toBe(origName);
+
+    // Attempt to duplicate an existing cueTech value onto an extra row
+    const firstTechCue = std.items.find((i) => i.cueTech)?.cueTech ?? '';
+    expect(firstTechCue.length).toBeGreaterThan(0);
+    const dupItems = std.items.map((item) => ({
+      itemType: item.itemType,
+      title: item.title,
+      durationSeconds: item.durationSeconds,
+      assigneeLabel: item.assigneeLabel,
+      cueMusic: item.cueMusic,
+      cueTech: firstTechCue,
+      cuePresentor: item.cuePresentor,
+      cueUsher: item.cueUsher,
+    }));
+    const dupCueRes = await PATCH(
+      new Request(`http://localhost/api/v1/templates/${std.id}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({ items: dupItems }),
+      }),
+      { params: Promise.resolve({ id: std.id }) },
+    );
+    expect(dupCueRes.status).toBe(403);
+    expect(apiErrorResponseSchema.parse(await dupCueRes.json()).error.code).toBe(
+      'FORBIDDEN_TEAM_SCOPE',
+    );
+  });
 });

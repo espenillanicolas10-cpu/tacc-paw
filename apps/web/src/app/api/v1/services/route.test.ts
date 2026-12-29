@@ -203,4 +203,67 @@ describe('Services CRUD integration (/api/v1/services)', () => {
     });
     expect(ros.items).toHaveLength(2);
   });
+
+  it('redacts other members private blockouts and decline reasons from regular members (H1)', async () => {
+    const { getInternalDemoStore } = await import('@/lib/demo/store');
+    const SUNDAY_1 = '60000000-0000-4000-8000-000000000001';
+    const MUSIC_LEAD = '20000000-0000-4000-8000-000000000002';
+    getInternalDemoStore().blockouts.push({
+      id: '80000000-0000-4000-8000-000000000077',
+      profileId: MUSIC_LEAD,
+      startDate: '2027-01-03',
+      endDate: '2027-01-03',
+      reason: 'Private medical leave',
+      createdAt: '2026-12-01T08:00:00.000Z',
+    });
+
+    const memberRes = await getService(
+      new Request(`http://localhost/api/v1/services/${SUNDAY_1}`, {
+        headers: { 'x-paw-demo-persona': 'member' },
+      }),
+      { params: Promise.resolve({ id: SUNDAY_1 }) },
+    );
+    expect(memberRes.status).toBe(200);
+    const memberDetail = serviceDetailResponseSchema.parse(
+      await memberRes.json(),
+    ).data;
+    const leadAsnForMember = memberDetail.assignments.find(
+      (a) => a.profileId === MUSIC_LEAD,
+    );
+    expect(leadAsnForMember?.conflicts).toEqual([]);
+    expect(leadAsnForMember?.declineReason).toBeNull();
+
+    const adminRes = await getService(
+      new Request(`http://localhost/api/v1/services/${SUNDAY_1}`, {
+        headers: { 'x-paw-demo-persona': 'admin' },
+      }),
+      { params: Promise.resolve({ id: SUNDAY_1 }) },
+    );
+    const adminDetail = serviceDetailResponseSchema.parse(
+      await adminRes.json(),
+    ).data;
+    const leadAsnForAdmin = adminDetail.assignments.find(
+      (a) => a.profileId === MUSIC_LEAD,
+    );
+    expect(leadAsnForAdmin?.conflicts.length).toBeGreaterThan(0);
+  });
+
+  it('blocks a team lead from reverting a multi-team published service to draft (H7)', async () => {
+    const SUNDAY_1 = '60000000-0000-4000-8000-000000000001';
+    const revertRes = await patchService(
+      new Request(`http://localhost/api/v1/services/${SUNDAY_1}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({ status: 'draft' }),
+      }),
+      { params: Promise.resolve({ id: SUNDAY_1 }) },
+    );
+    expect(revertRes.status).toBe(403);
+    expect(apiErrorResponseSchema.parse(await revertRes.json()).error.code).toBe(
+      'FORBIDDEN_TEAM_SCOPE',
+    );
+  });
 });

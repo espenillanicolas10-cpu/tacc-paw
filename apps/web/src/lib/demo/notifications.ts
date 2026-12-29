@@ -164,6 +164,13 @@ export async function notifyDemoServiceTeam(
   if (!service) {
     throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
   }
+  if (service.status === 'draft' || service.status === 'cancelled') {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'Reminders can only be sent for published services.',
+    );
+  }
 
   const targetTeamIds =
     input.teamIds && input.teamIds.length > 0
@@ -171,6 +178,14 @@ export async function notifyDemoServiceTeam(
       : actor.role === 'ministry_admin'
         ? store.teams.map((t) => t.id)
         : actor.ledTeamIds;
+
+  if (actor.role !== 'ministry_admin' && targetTeamIds.length === 0) {
+    throw new ApiHttpError(
+      403,
+      'FORBIDDEN_TEAM_SCOPE',
+      'Team Leads must be assigned to at least one team to send reminders.',
+    );
+  }
 
   for (const tid of targetTeamIds) {
     if (!can(actor, 'notification:send_service', { teamId: tid })) {
@@ -263,7 +278,7 @@ export function getDemoOfflineUpcomingBundle(
   days: number,
 ): OfflineSnapshotData {
   const store = getInternalDemoStore();
-  const canSeeDrafts = actor.role !== 'member';
+  const canSeeDrafts = can(actor, 'service:edit');
 
   const now = new Date();
   const todayUtc = new Date(
@@ -316,7 +331,7 @@ export function getDemoOfflineUpcomingBundle(
     const { summary, assignments } = buildServiceSummaryIndexed(
       schedulingIndexes,
       svc,
-      actor.id,
+      actor,
     );
     const conflictsCount = assignments.filter(
       (a) => a.conflicts.length > 0,

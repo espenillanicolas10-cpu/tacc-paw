@@ -537,21 +537,48 @@ export function updateDemoTemplate(
     );
   }
 
-  if (input.name !== undefined) tpl.name = input.name;
-  if (input.description !== undefined) tpl.description = input.description;
-  if (input.defaultStart !== undefined) tpl.defaultStart = input.defaultStart;
   if (input.items !== undefined) {
     if (actor.role !== 'ministry_admin') {
       for (const check of CUE_FIELD_CHECKS) {
         if (can(actor, check.action)) continue;
-        const existingValues = new Set(
-          tpl.items
-            .map((existing) => existing[check.field]?.trim() ?? '')
-            .filter((v) => v.length > 0),
-        );
+
+        // Track multiset counts of existing non-empty values (prevents inventing or duplicating cues onto extra rows)
+        const existingCounts = new Map<string, number>();
+        const existingByStepCue = new Map<string, number>();
+        for (const existing of tpl.items) {
+          const val = existing[check.field]?.trim() ?? '';
+          if (!val) continue;
+          existingCounts.set(val, (existingCounts.get(val) ?? 0) + 1);
+          const stepKey = `${existing.itemType}:${existing.title.trim().toLowerCase()}`;
+          const composite = `${stepKey}::${val}`;
+          existingByStepCue.set(
+            composite,
+            (existingByStepCue.get(composite) ?? 0) + 1,
+          );
+        }
+
+        const incomingCounts = new Map<string, number>();
+        const incomingByStepCue = new Map<string, number>();
+        const incomingStepCounts = new Map<string, number>();
         for (const incoming of input.items) {
+          const stepKey = `${incoming.itemType}:${incoming.title.trim().toLowerCase()}`;
+          incomingStepCounts.set(
+            stepKey,
+            (incomingStepCounts.get(stepKey) ?? 0) + 1,
+          );
           const val = incoming[check.field]?.trim() ?? '';
-          if (val.length > 0 && !existingValues.has(val)) {
+          if (!val) continue;
+          incomingCounts.set(val, (incomingCounts.get(val) ?? 0) + 1);
+          const composite = `${stepKey}::${val}`;
+          incomingByStepCue.set(
+            composite,
+            (incomingByStepCue.get(composite) ?? 0) + 1,
+          );
+        }
+
+        // Deny inventing new values or duplicating an existing cue onto extra rows
+        for (const [val, count] of incomingCounts.entries()) {
+          if (count > (existingCounts.get(val) ?? 0)) {
             throw new ApiHttpError(
               403,
               getPermissionDenialCode(actor, check.action),
@@ -559,8 +586,29 @@ export function updateDemoTemplate(
             );
           }
         }
+
+        // Deny erasing/clearing another team's cue on a step that is still present
+        for (const [composite, prevCount] of existingByStepCue.entries()) {
+          const sepIdx = composite.indexOf('::');
+          const stepKey = composite.slice(0, sepIdx);
+          const stillPresent = incomingStepCounts.get(stepKey) ?? 0;
+          const preserved = incomingByStepCue.get(composite) ?? 0;
+          if (stillPresent > 0 && preserved < Math.min(prevCount, stillPresent)) {
+            throw new ApiHttpError(
+              403,
+              getPermissionDenialCode(actor, check.action),
+              `You do not have permission to clear or modify ${check.label}.`,
+            );
+          }
+        }
       }
     }
+  }
+
+  if (input.name !== undefined) tpl.name = input.name;
+  if (input.description !== undefined) tpl.description = input.description;
+  if (input.defaultStart !== undefined) tpl.defaultStart = input.defaultStart;
+  if (input.items !== undefined) {
     tpl.items = input.items.map((item, idx) => ({
       id: crypto.randomUUID(),
       templateId: id,

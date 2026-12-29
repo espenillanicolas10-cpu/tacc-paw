@@ -93,46 +93,55 @@ export async function dispatchExternalChannels(input: {
     };
   }
 
-  // Live Resend email dispatch when API key is configured outside Demo Mode
+  // Live Resend batch email dispatch (individual `to:` per recipient so emails never leak across members)
+  const RESEND_BATCH_LIMIT = 50;
   let emailQueued = 0;
   if (emailRecipients.length > 0) {
     const fromEmail =
       process.env.RESEND_FROM_EMAIL?.trim() || 'noreply@tacc.local';
-    try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${resendKey}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: emailRecipients.map((r) => r.email),
-          subject: input.title,
-          html: input.emailHtml,
-        }),
-        signal: AbortSignal.timeout(8_000),
-      });
 
-      if (response.ok) {
-        emailQueued = emailRecipients.length;
-      } else {
+    for (let i = 0; i < emailRecipients.length; i += RESEND_BATCH_LIMIT) {
+      const chunk = emailRecipients.slice(i, i + RESEND_BATCH_LIMIT);
+      try {
+        const response = await fetch('https://api.resend.com/emails/batch', {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${resendKey}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(
+            chunk.map((recipient) => ({
+              from: fromEmail,
+              to: [recipient.email],
+              subject: input.title,
+              html: input.emailHtml,
+            })),
+          ),
+          signal: AbortSignal.timeout(8_000),
+        });
+
+        if (response.ok) {
+          emailQueued += chunk.length;
+        } else {
+          console.error(
+            JSON.stringify({
+              level: 'error',
+              event: 'resend_dispatch_failed',
+              status: response.status,
+              batchSize: chunk.length,
+            }),
+          );
+        }
+      } catch (error) {
         console.error(
           JSON.stringify({
             level: 'error',
-            event: 'resend_dispatch_failed',
-            status: response.status,
+            event: 'resend_dispatch_error',
+            message: error instanceof Error ? error.message : String(error),
+            batchSize: chunk.length,
           }),
         );
       }
-    } catch (error) {
-      console.error(
-        JSON.stringify({
-          level: 'error',
-          event: 'resend_dispatch_error',
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
     }
   }
 

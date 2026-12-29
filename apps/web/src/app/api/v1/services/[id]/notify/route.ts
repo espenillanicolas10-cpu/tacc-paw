@@ -6,6 +6,7 @@ import { parseUuidParam } from '@/lib/api/params';
 import { jsonSuccess, resolveRequestId } from '@/lib/api/response';
 import { enforceRateLimit } from '@/lib/api/rate-limit';
 import {
+  ApiHttpError,
   handleRouteError,
   requireActiveStatus,
   requireAuth,
@@ -25,7 +26,14 @@ export async function POST(
 
     const { id } = await context.params;
     const serviceId = parseUuidParam(id);
-    enforceRateLimit(`service-notify:${session.actor.id}:${serviceId}`, {
+    if (session.actor.role === 'member') {
+      throw new ApiHttpError(
+        403,
+        'FORBIDDEN_ROLE',
+        'Only Team Leads and Ministry Admins can dispatch service reminders.',
+      );
+    }
+    enforceRateLimit(`service-notify:${session.actor.id}`, {
       limit: 10,
       windowMs: 60_000,
     });

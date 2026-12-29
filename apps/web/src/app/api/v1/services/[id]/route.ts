@@ -52,7 +52,7 @@ export async function PATCH(
     const serviceId = parseUuidParam(id);
     const body: unknown = await request.json();
     const input = updateServiceRequestSchema.parse(body);
-    if (input.status === 'published' || input.status === 'cancelled') {
+    if (input.status !== undefined) {
       assertCanPublishOrCancelService(session.actor, serviceId, input.status);
     }
     const updated = updateDemoService(serviceId, session.actor.id, input);

@@ -81,7 +81,7 @@ const EXPECTED_DEFAULT_POSITIONS = [
 ];
 
 describe('@paw/db migrations & seed', () => {
-  it('contains sequential NNNN_snake_case.sql migrations 0000..0006', () => {
+  it('contains sequential NNNN_snake_case.sql migrations 0000..0008', () => {
     expect(existsSync(migrationsDir)).toBe(true);
 
     const files = readdirSync(migrationsDir)
@@ -96,7 +96,46 @@ describe('@paw/db migrations & seed', () => {
       '0004_notifications_and_indexes.sql',
       '0005_rls_policies.sql',
       '0006_harden_rls_and_column_guards.sql',
+      '0007_harden_rls_round2.sql',
+      '0008_lock_down_security_definer_functions.sql',
     ]);
+  });
+
+  it('locks down SECURITY DEFINER execute grants, sets search_path, and adds auth signup trigger in 0008', () => {
+    const sql = readFileSync(
+      resolve(migrationsDir, '0008_lock_down_security_definer_functions.sql'),
+      'utf8',
+    );
+    expect(sql).toContain('SET search_path = public');
+    expect(sql).toContain('public.set_updated_at()');
+    expect(sql).toContain('public.handle_new_auth_user()');
+    expect(sql).toContain('on_auth_user_created');
+    expect(sql).toContain('AFTER INSERT ON auth.users');
+    expect(sql).toContain("VALUES (NEW.id, lower(NEW.email), v_full_name, 'member', 'pending_approval')");
+    expect(sql).toContain('REVOKE ALL ON FUNCTION public.handle_new_auth_user() FROM PUBLIC, anon;');
+    expect(sql).toContain('REVOKE ALL ON FUNCTION public.handle_new_auth_user() FROM authenticated;');
+    expect(sql).toContain('REVOKE ALL ON FUNCTION public.guard_profiles_update() FROM PUBLIC, anon;');
+    expect(sql).toContain('REVOKE ALL ON FUNCTION public.guard_profiles_update() FROM authenticated;');
+    expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.is_active_member() TO authenticated;');
+    expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.apply_template_to_service(uuid, uuid, text) TO authenticated;');
+    expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.duplicate_service_template(uuid, text) TO authenticated;');
+  });
+
+  it('closes Batch 1 RLS gaps, adds template RPCs, notifications guard, and storage policies in 0007', () => {
+    const sql = readFileSync(
+      resolve(migrationsDir, '0007_harden_rls_round2.sql'),
+      'utf8',
+    );
+    expect(sql).toContain('public.is_any_team_lead()');
+    expect(sql).toContain("status = 'pending_peer'");
+    expect(sql).toContain('sa.profile_id = auth.uid()');
+    expect(sql).toContain('v_new_team_id');
+    expect(sql).toContain('trg_guard_template_items_cue_columns');
+    expect(sql).toContain('public.apply_template_to_service(');
+    expect(sql).toContain('public.duplicate_service_template(');
+    expect(sql).toContain('trg_guard_notifications_update');
+    expect(sql).toContain("bucket_id = 'avatars'");
+    expect(sql).toContain("bucket_id = 'chord-pdfs'");
   });
 
   it('hardens RLS policies, column guards, invite team scope, and deferrable ROS ordering in 0006', () => {

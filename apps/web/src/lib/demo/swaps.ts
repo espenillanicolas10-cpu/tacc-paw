@@ -329,11 +329,18 @@ export function leadReviewDemoSwap(
       assignment.serviceId,
       swap.targetProfileId,
     );
-    if (conflictReport.blockouts.length > 0 && !input.allowConflictOverride) {
+    if (conflictReport.hasConflicts && !input.allowConflictOverride) {
+      const hasBlockout = conflictReport.blockouts.length > 0;
+      const primaryCode = hasBlockout
+        ? 'CONFLICT_BLOCKOUT_DATE'
+        : 'CONFLICT_DOUBLE_BOOKED';
+      const primaryMsg = hasBlockout
+        ? `${targetMember.profile.fullName} has a blockout date covering this service.`
+        : `${targetMember.profile.fullName} is already assigned to another role in this service.`;
       throw new ApiHttpError(
         409,
-        'CONFLICT_BLOCKOUT_DATE',
-        `${targetMember.profile.fullName} has a blockout date covering this service.`,
+        primaryCode,
+        primaryMsg,
         conflictReport.warnings.map((w) => ({
           field: 'targetProfileId',
           code: w.code,

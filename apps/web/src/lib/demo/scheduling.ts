@@ -16,6 +16,7 @@ import {
   type ServiceAssignment,
   type ServiceDetail,
   type ServicesQuery,
+  type ServiceStatus,
   type ServiceSummary,
   type UpdateServiceRequest,
 } from '@paw/shared';
@@ -83,6 +84,7 @@ function buildAssignmentDto(
     status: DemoAssignmentRecord['status'];
     positionLabel: string;
   }>,
+  viewer: { actorId: string; canViewAllBlockouts: boolean },
 ): ServiceAssignment | null {
   const pos = indexes.positionsById.get(record.positionId);
   if (!pos) return null;
@@ -91,13 +93,19 @@ function buildAssignmentDto(
   const member = indexes.membersById.get(record.profileId);
   if (!member) return null;
 
-  const conflictReport = checkAssignmentConflicts({
-    serviceDate: service.serviceDate,
-    profileId: record.profileId,
-    ignoreAssignmentId: record.id,
-    existingServiceAssignments,
-    memberBlockouts: indexes.blockoutsByProfileId.get(record.profileId) ?? [],
-  });
+  const canSeePrivateDetails =
+    viewer.canViewAllBlockouts || record.profileId === viewer.actorId;
+  const conflictReport =
+    canSeePrivateDetails && record.status !== 'declined'
+      ? checkAssignmentConflicts({
+          serviceDate: service.serviceDate,
+          profileId: record.profileId,
+          ignoreAssignmentId: record.id,
+          existingServiceAssignments,
+          memberBlockouts:
+            indexes.blockoutsByProfileId.get(record.profileId) ?? [],
+        })
+      : { warnings: [] };
 
   return {
     id: record.id,
@@ -113,10 +121,10 @@ function buildAssignmentDto(
     memberEmail: member.profile.email,
     status: record.status,
     notes: record.notes,
-    declineReason: record.declineReason,
+    declineReason: canSeePrivateDetails ? record.declineReason : null,
     conflictOverride: record.conflictOverride,
     respondedAt: record.respondedAt,
-    conflicts: record.status === 'declined' ? [] : conflictReport.warnings,
+    conflicts: conflictReport.warnings,
   };
 }
 
@@ -134,7 +142,7 @@ function buildCounts(assignments: ServiceAssignment[]): AssignmentCounts {
 export function buildServiceSummaryIndexed(
   indexes: SchedulingIndexes,
   service: DemoServiceRecord,
-  actorId: string,
+  actor: RbacActor,
 ): { summary: ServiceSummary; assignments: ServiceAssignment[] } {
   const serviceRecords = indexes.assignmentsByServiceId.get(service.id) ?? [];
   const existingServiceAssignments = serviceRecords.map((a) => {
@@ -146,10 +154,20 @@ export function buildServiceSummaryIndexed(
       positionLabel: p ? `${p.category}: ${p.name}` : 'Unknown Position',
     };
   });
+  const viewer = {
+    actorId: actor.id,
+    canViewAllBlockouts: can(actor, 'blockout:view_all'),
+  };
 
   const assignments = serviceRecords
     .map((a) =>
-      buildAssignmentDto(indexes, service, a, existingServiceAssignments),
+      buildAssignmentDto(
+        indexes,
+        service,
+        a,
+        existingServiceAssignments,
+        viewer,
+      ),
     )
     .filter((item): item is ServiceAssignment => item !== null)
     .sort(
@@ -176,7 +194,7 @@ export function buildServiceSummaryIndexed(
       createdAt: service.createdAt,
       updatedAt: service.updatedAt,
       assignmentCounts: buildCounts(assignments),
-      myAssignments: assignments.filter((a) => a.profileId === actorId),
+      myAssignments: assignments.filter((a) => a.profileId === actor.id),
     },
     assignments,
   };
@@ -188,7 +206,7 @@ export function listDemoServices(
 ): ServiceSummary[] {
   const store = getInternalDemoStore();
   const indexes = buildSchedulingIndexes(store);
-  const canSeeDrafts = actor.role !== 'member';
+  const canSeeDrafts = can(actor, 'service:edit');
 
   return store.services
     .filter((svc) => {
@@ -205,7 +223,7 @@ export function listDemoServices(
         a.serviceDate.localeCompare(b.serviceDate) ||
         a.startTime.localeCompare(b.startTime),
     )
-    .map((svc) => buildServiceSummaryIndexed(indexes, svc, actor.id).summary);
+    .map((svc) => buildServiceSummaryIndexed(indexes, svc, actor).summary);
 }
 
 export function getDemoServiceDetail(
@@ -218,7 +236,7 @@ export function getDemoServiceDetail(
     throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
   }
   if (
-    actor.role === 'member' &&
+    !can(actor, 'service:edit') &&
     service.status !== 'published' &&
     service.status !== 'completed'
   ) {
@@ -233,7 +251,7 @@ export function getDemoServiceDetail(
   const { summary, assignments } = buildServiceSummaryIndexed(
     indexes,
     service,
-    actor.id,
+    actor,
   );
   const conflictsCount = assignments.filter((a) => a.conflicts.length > 0).length;
 
@@ -301,11 +319,13 @@ export function createDemoService(
     });
   }
 
-  return buildServiceSummaryIndexed(
-    buildSchedulingIndexes(store),
-    created,
-    actorId,
-  ).summary;
+  return buildServiceSummaryIndexed(buildSchedulingIndexes(store), created, {
+    id: actorId,
+    role: 'ministry_admin',
+    status: 'active',
+    ledTeamIds: [],
+    ledTeamSlugs: [],
+  }).summary;
 }
 
 export function updateDemoService(
@@ -349,20 +369,42 @@ export function updateDemoService(
   }
   service.updatedAt = now;
 
-  return buildServiceSummaryIndexed(
-    buildSchedulingIndexes(store),
-    service,
-    actorId,
-  ).summary;
+  return buildServiceSummaryIndexed(buildSchedulingIndexes(store), service, {
+    id: actorId,
+    role: 'ministry_admin',
+    status: 'active',
+    ledTeamIds: [],
+    ledTeamSlugs: [],
+  }).summary;
 }
 
 export function assertCanPublishOrCancelService(
   actor: RbacActor,
   serviceId: string | null,
-  nextStatus: 'published' | 'cancelled',
+  nextStatus: ServiceStatus,
 ): void {
   if (actor.role === 'ministry_admin') {
     return;
+  }
+
+  const store = getInternalDemoStore();
+  const existing = serviceId
+    ? store.services.find((s) => s.id === serviceId)
+    : undefined;
+  if (serviceId && !existing) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service not found.');
+  }
+
+  if (
+    existing &&
+    (existing.status === 'cancelled' || existing.status === 'completed') &&
+    nextStatus !== existing.status
+  ) {
+    throw new ApiHttpError(
+      403,
+      'FORBIDDEN_ROLE',
+      `Only Ministry Admins can reopen or change a ${existing.status} service.`,
+    );
   }
 
   const canPublishAnyLedTeam = actor.ledTeamIds.some((tid) =>
@@ -376,8 +418,13 @@ export function assertCanPublishOrCancelService(
     );
   }
 
-  if (nextStatus === 'cancelled' && serviceId) {
-    const store = getInternalDemoStore();
+  const requiresExclusiveTeamScope =
+    serviceId !== null &&
+    (nextStatus === 'cancelled' ||
+      nextStatus === 'completed' ||
+      (nextStatus === 'draft' && existing?.status === 'published'));
+
+  if (requiresExclusiveTeamScope && serviceId) {
     const hasOtherTeamAssignments = store.assignments.some((a) => {
       if (a.serviceId !== serviceId || a.status === 'declined') return false;
       const pos = store.positions.find((p) => p.id === a.positionId);
@@ -387,7 +434,7 @@ export function assertCanPublishOrCancelService(
       throw new ApiHttpError(
         403,
         'FORBIDDEN_TEAM_SCOPE',
-        'Only Ministry Admins can cancel services with assignments from other teams.',
+        `Only Ministry Admins can change status to "${nextStatus}" on services with assignments from other teams.`,
       );
     }
   }
@@ -571,6 +618,10 @@ export function createDemoAssignment(
     service,
     created,
     existingServiceAssignments,
+    {
+      actorId: actor.id,
+      canViewAllBlockouts: can(actor, 'blockout:view_all'),
+    },
   );
   if (!dto) {
     throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build assignment.');
@@ -661,6 +712,10 @@ export function respondDemoAssignment(
     service,
     assignment,
     existingServiceAssignments,
+    {
+      actorId: actor.id,
+      canViewAllBlockouts: can(actor, 'blockout:view_all'),
+    },
   );
   if (!dto) {
     throw new ApiHttpError(500, 'INTERNAL_ERROR', 'Failed to build assignment.');

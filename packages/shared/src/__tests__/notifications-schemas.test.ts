@@ -68,6 +68,42 @@ describe('@paw/shared notifications & offline schemas', () => {
     ).toBe(false);
     expect(
       pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://[::ffff:127.0.0.1]/push',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://[::ffff:169.254.169.254]/latest',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://[fe81::1]/push',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://sub.localhost/push',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://100.100.100.200/latest',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
+        endpoint: 'https://224.0.0.1/push',
+        keys: validKeys,
+      }).success,
+    ).toBe(false);
+    expect(
+      pushSubscribeRequestSchema.safeParse({
         endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
         keys: validKeys,
       }).success,

@@ -135,4 +135,24 @@ describe('GET /api/v1/me integration', () => {
       'VALIDATION_ERROR',
     );
   });
+
+  it('denies suspended accounts on GET /api/v1/me with 403 ACCOUNT_SUSPENDED (H4)', async () => {
+    const { getInternalDemoStore } = await import('@/lib/demo/store');
+    const member = getInternalDemoStore().members.find(
+      (m) => m.profile.id === '20000000-0000-4000-8000-000000000005',
+    );
+    expect(member).toBeDefined();
+    member!.profile.status = 'suspended';
+
+    const response = await GET(
+      new Request('http://localhost/api/v1/me', {
+        headers: { 'x-paw-demo-persona': 'member' },
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(apiErrorResponseSchema.parse(await response.json()).error.code).toBe(
+      'ACCOUNT_SUSPENDED',
+    );
+  });
 });

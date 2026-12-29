@@ -124,4 +124,27 @@ describe('PATCH /api/v1/members/[id]/positions integration', () => {
       apiErrorResponseSchema.parse(await primaryOverride.json()).error.code,
     ).toBe('FORBIDDEN_TEAM_SCOPE');
   });
+
+  it('blocks team leads from reading or modifying pending_approval accounts (H5)', async () => {
+    const PENDING_USER = '20000000-0000-4000-8000-000000000006';
+    const res = await PATCH(
+      new Request(`http://localhost/api/v1/members/${PENDING_USER}/positions`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'music_lead',
+        },
+        body: JSON.stringify({
+          teamId: TEAM_MUSIC,
+          positionIds: [],
+        }),
+      }),
+      { params: Promise.resolve({ id: PENDING_USER }) },
+    );
+
+    expect(res.status).toBe(404);
+    expect(apiErrorResponseSchema.parse(await res.json()).error.code).toBe(
+      'NOT_FOUND',
+    );
+  });
 });

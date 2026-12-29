@@ -239,4 +239,28 @@ describe('Notifications, Push & Notify API integration', () => {
       'RATE_LIMITED',
     );
   });
+
+  it('rejects sending reminders for draft services with 409 INVALID_STATE_TRANSITION (H10)', async () => {
+    const { resetRateLimits } = await import('@/lib/api/rate-limit');
+    resetRateLimits();
+    const DRAFT_SERVICE_ID = '60000000-0000-4000-8000-000000000003';
+    const res = await sendNotify(
+      new Request(
+        `http://localhost/api/v1/services/${DRAFT_SERVICE_ID}/notify`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-paw-demo-persona': 'admin',
+          },
+          body: JSON.stringify({ channels: ['in_app'] }),
+        },
+      ),
+      { params: Promise.resolve({ id: DRAFT_SERVICE_ID }) },
+    );
+    expect(res.status).toBe(409);
+    expect(apiErrorResponseSchema.parse(await res.json()).error.code).toBe(
+      'INVALID_STATE_TRANSITION',
+    );
+  });
 });
