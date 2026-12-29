@@ -6,6 +6,7 @@ import {
   type ApplyTemplateRequest,
   type CreateRunOfShowItemRequest,
   type CreateTemplateRequest,
+  type DuplicateTemplateRequest,
   type RbacActor,
   type RunOfShowData,
   type RunOfShowItem,
@@ -391,12 +392,9 @@ export function applyDemoTemplateToService(
 
   const baseOrder =
     input.mode === 'append'
-      ? Math.max(
-          0,
-          ...store.runOfShowItems
-            .filter((i) => i.serviceId === serviceId)
-            .map((i) => i.sortOrder),
-        )
+      ? store.runOfShowItems
+          .filter((i) => i.serviceId === serviceId)
+          .reduce((max, i) => (i.sortOrder > max ? i.sortOrder : max), 0)
       : 0;
 
   const sortedItems = [...template.items].sort(
@@ -599,4 +597,92 @@ export function deleteDemoTemplate(
   }
   store.templates.splice(idx, 1);
   return { deleted: true, id };
+}
+
+function buildDuplicateTemplateName(
+  sourceName: string,
+  existingNamesLower: Set<string>,
+): string {
+  const maxLen = 100;
+  for (let counter = 1; counter < 1000; counter += 1) {
+    const suffix = counter === 1 ? ' (Copy)' : ` (Copy ${counter})`;
+    const base =
+      sourceName.length + suffix.length > maxLen
+        ? sourceName.slice(0, maxLen - suffix.length).trimEnd()
+        : sourceName;
+    const candidate = `${base}${suffix}`;
+    if (!existingNamesLower.has(candidate.toLowerCase())) {
+      return candidate;
+    }
+  }
+  return `${sourceName.slice(0, maxLen - 12).trimEnd()} (${crypto.randomUUID().slice(0, 8)})`;
+}
+
+export function duplicateDemoTemplate(
+  id: string,
+  actor: RbacActor,
+  input: DuplicateTemplateRequest = {},
+): ServiceTemplate {
+  if (!can(actor, 'template:create_edit')) {
+    throw new ApiHttpError(
+      403,
+      getPermissionDenialCode(actor, 'template:create_edit'),
+      'Only Team Leads and Ministry Admins can duplicate service templates.',
+    );
+  }
+  const store = getInternalDemoStore();
+  const source = store.templates.find((t) => t.id === id);
+  if (!source) {
+    throw new ApiHttpError(404, 'NOT_FOUND', 'Service template not found.');
+  }
+
+  let nextName: string;
+  if (input.name !== undefined) {
+    if (
+      store.templates.some(
+        (t) => t.name.toLowerCase() === input.name?.toLowerCase(),
+      )
+    ) {
+      throw new ApiHttpError(
+        409,
+        'CONFLICT_DUPLICATE',
+        `Template "${input.name}" already exists.`,
+      );
+    }
+    nextName = input.name;
+  } else {
+    const existingNamesLower = new Set(
+      store.templates.map((t) => t.name.toLowerCase()),
+    );
+    nextName = buildDuplicateTemplateName(source.name, existingNamesLower);
+  }
+
+  const now = new Date().toISOString();
+  const newId = crypto.randomUUID();
+  const record: DemoTemplateRecord = {
+    id: newId,
+    name: nextName,
+    description: source.description,
+    defaultStart: source.defaultStart,
+    createdAt: now,
+    updatedAt: now,
+    items: source.items
+      .slice()
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((item, idx) => ({
+        id: crypto.randomUUID(),
+        templateId: newId,
+        sortOrder: idx + 1,
+        itemType: item.itemType,
+        title: item.title,
+        durationSeconds: item.durationSeconds,
+        assigneeLabel: item.assigneeLabel,
+        cueMusic: item.cueMusic,
+        cueTech: item.cueTech,
+        cuePresentor: item.cuePresentor,
+        cueUsher: item.cueUsher,
+      })),
+  };
+  store.templates.push(record);
+  return buildTemplateDto(record);
 }

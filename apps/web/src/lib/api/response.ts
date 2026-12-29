@@ -10,9 +10,11 @@ import {
 } from '@paw/shared';
 import { ApiHttpError } from './errors';
 
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+
 export function resolveRequestId(request?: Request): string {
   const incoming = request?.headers.get('x-request-id')?.trim();
-  if (incoming && incoming.length <= 64) {
+  if (incoming && REQUEST_ID_PATTERN.test(incoming)) {
     return incoming;
   }
   return `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;

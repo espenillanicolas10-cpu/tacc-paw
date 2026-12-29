@@ -11,6 +11,10 @@
   --tacc-red: #e52521;
   --tacc-orange: #f15a24;
   --tacc-amber: #fbb03b;
+  --tacc-accent-text: #9e2f0a;
+  --tacc-amber-text: #8a4a00;
+  --tacc-danger-text: #b91c1c;
+  --tacc-focus: #c2410c;
   --tacc-gradient-flame: linear-gradient(
     135deg,
     #e52521 0%,
@@ -28,15 +32,38 @@ html.dark {
   --tacc-border: #2b2b31;
   --tacc-text: #f4f4f6;
   --tacc-text-muted: #a1a1aa;
+  --tacc-accent-text: #ff9870;
+  --tacc-amber-text: #ffd175;
+  --tacc-danger-text: #f87171;
+  --tacc-focus: #fbb03b;
 }
 
 body {
   background-color: var(--tacc-bg);
   color: var(--tacc-text);
   font-family: var(--font-sans);
+  caret-color: var(--tacc-orange);
   transition:
     background-color 150ms ease,
     color 150ms ease;
+}
+
+::selection {
+  background-color: rgba(241, 90, 36, 0.28);
+  color: var(--tacc-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--tacc-focus);
+  outline-offset: 2px;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 h1,

@@ -50,4 +50,18 @@ describe('Health endpoint integration', () => {
       expect(parsed.meta.requestId).toBe(customId);
     });
   }
+
+  it('replaces unsafe incoming x-request-id header with a generated req_* ID (L1)', async () => {
+    const unsafe = 'bad id "injected"';
+    const response = await getApiHealth(
+      new Request('http://localhost/api/v1/health', {
+        headers: { 'x-request-id': unsafe },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const echoed = response.headers.get('x-request-id');
+    expect(echoed).not.toBe(unsafe);
+    expect(echoed).toMatch(/^req_[a-f0-9]{12}$/);
+  });
 });

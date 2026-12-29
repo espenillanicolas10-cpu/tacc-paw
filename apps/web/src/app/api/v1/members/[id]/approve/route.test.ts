@@ -31,6 +31,8 @@ describe('POST /api/v1/members/[id]/approve & /reject integration', () => {
     expect(res.headers.get('x-request-id')).toBe('req_approve_01');
     const parsed = memberDetailResponseSchema.parse(await res.json());
     expect(parsed.data.profile.status).toBe('active');
+    expect(parsed.data.profile.approvedBy).toBe(ADMIN_ID);
+    expect(parsed.data.profile.approvedAt).toBeTruthy();
     expect(parsed.data.positions).toHaveLength(1);
 
     const dupRes = await approveMember(
@@ -46,17 +48,35 @@ describe('POST /api/v1/members/[id]/approve & /reject integration', () => {
     );
   });
 
-  it('rejects/suspends a user and blocks self-suspend with 409', async () => {
+  it('rejects/suspends a user with audit reason, blocks double-suspend and self-suspend with 409', async () => {
     const res = await rejectMember(
+      new Request(`http://localhost/api/v1/members/${PENDING_MIA}/reject`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({ reason: 'Incomplete onboarding' }),
+      }),
+      { params: Promise.resolve({ id: PENDING_MIA }) },
+    );
+    expect(res.status).toBe(200);
+    const suspended = memberDetailResponseSchema.parse(await res.json());
+    expect(suspended.data.profile.status).toBe('suspended');
+    expect(suspended.data.profile.suspensionReason).toBe(
+      'Incomplete onboarding',
+    );
+
+    const dupSuspend = await rejectMember(
       new Request(`http://localhost/api/v1/members/${PENDING_MIA}/reject`, {
         method: 'POST',
         headers: { 'x-paw-demo-persona': 'admin' },
       }),
       { params: Promise.resolve({ id: PENDING_MIA }) },
     );
-    expect(res.status).toBe(200);
-    expect(memberDetailResponseSchema.parse(await res.json()).data.profile.status).toBe(
-      'suspended',
+    expect(dupSuspend.status).toBe(409);
+    expect(apiErrorResponseSchema.parse(await dupSuspend.json()).error.code).toBe(
+      'INVALID_STATE_TRANSITION',
     );
 
     const selfRes = await rejectMember(

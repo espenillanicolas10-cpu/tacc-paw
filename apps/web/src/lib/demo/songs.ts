@@ -268,12 +268,9 @@ export function addDemoSongMedia(
   }
 
   const nextOrder =
-    Math.max(
-      0,
-      ...store.songMediaLinks
-        .filter((m) => m.songId === songId)
-        .map((m) => m.sortOrder),
-    ) + 1;
+    store.songMediaLinks
+      .filter((m) => m.songId === songId)
+      .reduce((max, m) => (m.sortOrder > max ? m.sortOrder : max), 0) + 1;
 
   const created: DemoSongMediaRecord = {
     id: crypto.randomUUID(),

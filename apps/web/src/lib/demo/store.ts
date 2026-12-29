@@ -1393,12 +1393,9 @@ export function createDemoPosition(input: CreatePositionRequest): Position {
 
   const nextSort =
     input.sortOrder ??
-    Math.max(
-      0,
-      ...store.positions
-        .filter((p) => p.teamId === input.teamId)
-        .map((p) => p.sortOrder),
-    ) + 1;
+    store.positions
+      .filter((p) => p.teamId === input.teamId)
+      .reduce((max, p) => (p.sortOrder > max ? p.sortOrder : max), 0) + 1;
 
   const created: Position = {
     id: crypto.randomUUID(),
@@ -1461,6 +1458,7 @@ export function archiveDemoPosition(id: string): { id: string; isActive: false }
 export function listDemoMembers(
   filters: MembersQuery,
   canSeeNonActive: boolean,
+  viewer?: { id: string; canViewPhones: boolean },
 ): { items: MemberDirectoryItem[]; total: number } {
   const store = getStore();
   const positionsById = new Map(store.positions.map((p) => [p.id, p]));
@@ -1498,14 +1496,24 @@ export function listDemoMembers(
     .sort((a, b) => a.profile.fullName.localeCompare(b.profile.fullName));
 
   const start = (filters.page - 1) * filters.pageSize;
+  const pageItems = filtered.slice(start, start + filters.pageSize);
+  const redacted =
+    viewer && !viewer.canViewPhones
+      ? pageItems.map((item) =>
+          item.profile.id === viewer.id
+            ? item
+            : { ...item, profile: { ...item.profile, phone: null } },
+        )
+      : pageItems;
   return {
-    items: filtered.slice(start, start + filters.pageSize),
+    items: redacted,
     total: filtered.length,
   };
 }
 
 export function approveDemoMember(
   id: string,
+  actorId: string,
   positionIds?: string[],
 ): MemberDirectoryItem {
   const store = getStore();
@@ -1538,10 +1546,14 @@ export function approveDemoMember(
     }));
   }
 
+  const now = new Date().toISOString();
   record.profile = {
     ...record.profile,
     status: 'active',
-    updatedAt: new Date().toISOString(),
+    approvedBy: actorId,
+    approvedAt: now,
+    suspensionReason: null,
+    updatedAt: now,
   };
 
   return buildMemberItemFromStore(store, record);
@@ -1550,6 +1562,7 @@ export function approveDemoMember(
 export function rejectDemoMember(
   id: string,
   actorId: string,
+  reason?: string,
 ): MemberDirectoryItem {
   const store = getStore();
   if (id === actorId) {
@@ -1563,10 +1576,18 @@ export function rejectDemoMember(
   if (!record) {
     throw new ApiHttpError(404, 'NOT_FOUND', 'Member not found.');
   }
+  if (record.profile.status === 'suspended') {
+    throw new ApiHttpError(
+      409,
+      'INVALID_STATE_TRANSITION',
+      'Member account is already suspended.',
+    );
+  }
 
   record.profile = {
     ...record.profile,
     status: 'suspended',
+    suspensionReason: reason?.trim() || null,
     updatedAt: new Date().toISOString(),
   };
 

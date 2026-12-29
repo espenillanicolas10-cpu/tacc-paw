@@ -28,8 +28,8 @@ export async function POST(
     const memberId = parseUuidParam(id);
     const raw = await request.text();
     const body = raw.trim() ? (JSON.parse(raw) as unknown) : {};
-    rejectMemberRequestSchema.parse(body);
-    const updated = rejectDemoMember(memberId, session.actor.id);
+    const input = rejectMemberRequestSchema.parse(body);
+    const updated = rejectDemoMember(memberId, session.actor.id, input.reason);
 
     return jsonSuccess(updated, memberDirectoryItemSchema, { requestId });
   } catch (error) {

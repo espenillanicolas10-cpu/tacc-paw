@@ -36,6 +36,15 @@ describe('GET /api/v1/members integration', () => {
     const parsed = membersListResponseSchema.parse(await res.json());
     expect(parsed.data.items).toHaveLength(1);
     expect(parsed.data.items[0]?.profile.fullName).toBe('Hannah Santos');
+    expect(parsed.data.items[0]?.profile.phone).toBeNull();
+
+    const adminRes = await GET(
+      new Request('http://localhost/api/v1/members?q=Hannah', {
+        headers: { 'x-paw-demo-persona': 'admin' },
+      }),
+    );
+    const adminParsed = membersListResponseSchema.parse(await adminRes.json());
+    expect(adminParsed.data.items[0]?.profile.phone).toBe('+63 917 555 0102');
   });
 
   it('forbids non-admin from querying pending_approval accounts', async () => {

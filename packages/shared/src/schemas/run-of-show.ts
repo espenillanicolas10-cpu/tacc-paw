@@ -130,6 +130,13 @@ export const createTemplateRequestSchema = z.object({
 });
 export type CreateTemplateRequest = z.infer<typeof createTemplateRequestSchema>;
 
+export const duplicateTemplateRequestSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+});
+export type DuplicateTemplateRequest = z.infer<
+  typeof duplicateTemplateRequestSchema
+>;
+
 export const updateTemplateRequestSchema = z
   .object({
     name: z.string().trim().min(2).max(100).optional(),

@@ -36,7 +36,10 @@ export async function GET(request: Request): Promise<Response> {
       );
     }
 
-    const result = listDemoMembers(query, isAdmin);
+    const result = listDemoMembers(query, isAdmin, {
+      id: session.actor.id,
+      canViewPhones: session.actor.role !== 'member',
+    });
     return jsonSuccess(result, membersListDataSchema, {
       requestId,
       meta: {

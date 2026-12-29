@@ -29,7 +29,11 @@ export async function POST(
     const raw = await request.text();
     const body = raw.trim() ? (JSON.parse(raw) as unknown) : {};
     const input = approveMemberRequestSchema.parse(body);
-    const updated = approveDemoMember(memberId, input.positionIds);
+    const updated = approveDemoMember(
+      memberId,
+      session.actor.id,
+      input.positionIds,
+    );
 
     return jsonSuccess(updated, memberDirectoryItemSchema, { requestId });
   } catch (error) {

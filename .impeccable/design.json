@@ -1,0 +1,543 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T00:55:00.000Z",
+  "title": "Design System: TACC Worship & Services (PAW)",
+  "extensions": {
+    "colorMeta": {
+      "flame-orange": {
+        "role": "primary",
+        "displayName": "Flame Orange",
+        "canonical": "#f15a24",
+        "tonalRamp": [
+          "#3b1306",
+          "#5e1f09",
+          "#8a2d0d",
+          "#b83b0e",
+          "#f15a24",
+          "#ff8a5b",
+          "#ffb596",
+          "#fde8e0"
+        ]
+      },
+      "flame-red": {
+        "role": "primary",
+        "displayName": "Flame Red",
+        "canonical": "#e52521",
+        "tonalRamp": [
+          "#3b0807",
+          "#610d0b",
+          "#8f1310",
+          "#b91c1c",
+          "#e52521",
+          "#f87171",
+          "#fca5a5",
+          "#fee2e2"
+        ]
+      },
+      "flame-amber": {
+        "role": "primary",
+        "displayName": "Flame Amber",
+        "canonical": "#fbb03b",
+        "tonalRamp": [
+          "#3d2605",
+          "#613d08",
+          "#8a4a00",
+          "#b86b07",
+          "#fbb03b",
+          "#ffd175",
+          "#ffe3a8",
+          "#fef6e4"
+        ]
+      },
+      "charcoal-ground": {
+        "role": "neutral",
+        "displayName": "Charcoal Ground",
+        "canonical": "#121214",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#121214",
+          "#1a1a1e",
+          "#222228",
+          "#2b2b31",
+          "#52525b",
+          "#a1a1aa",
+          "#f4f4f6"
+        ]
+      },
+      "charcoal-surface": {
+        "role": "neutral",
+        "displayName": "Charcoal Surface",
+        "canonical": "#1a1a1e",
+        "tonalRamp": [
+          "#0e0e11",
+          "#1a1a1e",
+          "#222228",
+          "#2b2b31",
+          "#3f3f46",
+          "#71717a",
+          "#d4d4d8",
+          "#f4f4f6"
+        ]
+      },
+      "charcoal-muted": {
+        "role": "neutral",
+        "displayName": "Charcoal Muted",
+        "canonical": "#222228",
+        "tonalRamp": [
+          "#121214",
+          "#1a1a1e",
+          "#222228",
+          "#2f2f38",
+          "#44444f",
+          "#71717a",
+          "#c4c4cc",
+          "#f1f1f5"
+        ]
+      },
+      "charcoal-border": {
+        "role": "neutral",
+        "displayName": "Charcoal Border",
+        "canonical": "#2b2b31",
+        "tonalRamp": [
+          "#16161a",
+          "#222228",
+          "#2b2b31",
+          "#3c3c45",
+          "#565663",
+          "#82828f",
+          "#c7c7cf",
+          "#f0f0f3"
+        ]
+      },
+      "offwhite-ground": {
+        "role": "neutral",
+        "displayName": "Off-White Ground",
+        "canonical": "#f4f4f6",
+        "tonalRamp": [
+          "#121214",
+          "#27272a",
+          "#52525b",
+          "#71717a",
+          "#a1a1aa",
+          "#d4d4d8",
+          "#ebebf0",
+          "#f4f4f6"
+        ]
+      },
+      "pure-surface": {
+        "role": "neutral",
+        "displayName": "Pure Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#18181b",
+          "#3f3f46",
+          "#71717a",
+          "#a1a1aa",
+          "#d4d4d8",
+          "#e4e4e7",
+          "#f4f4f5",
+          "#ffffff"
+        ]
+      },
+      "mist-muted": {
+        "role": "neutral",
+        "displayName": "Mist Muted",
+        "canonical": "#ebebf0",
+        "tonalRamp": [
+          "#18181c",
+          "#32323a",
+          "#52525e",
+          "#747482",
+          "#9e9ea9",
+          "#c8c8d2",
+          "#e0e0e8",
+          "#ebebf0"
+        ]
+      },
+      "mist-border": {
+        "role": "neutral",
+        "displayName": "Mist Border",
+        "canonical": "#d9d9e0",
+        "tonalRamp": [
+          "#1c1c21",
+          "#383842",
+          "#595966",
+          "#7a7a88",
+          "#9e9eaa",
+          "#bcbcc7",
+          "#d9d9e0",
+          "#f1f1f4"
+        ]
+      },
+      "ink-muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Ink (Dark)",
+        "canonical": "#a1a1aa",
+        "tonalRamp": [
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#a1a1aa",
+          "#d4d4d8",
+          "#f4f4f5"
+        ]
+      },
+      "ink-muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Ink (Light)",
+        "canonical": "#52525b",
+        "tonalRamp": [
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#a1a1aa",
+          "#d4d4d8",
+          "#f4f4f5"
+        ]
+      },
+      "accent-text-dark": {
+        "role": "secondary",
+        "displayName": "Accent Text (Dark)",
+        "canonical": "#ff9870",
+        "tonalRamp": [
+          "#3d1408",
+          "#68230d",
+          "#9e2f0a",
+          "#cf4d1f",
+          "#f15a24",
+          "#ff9870",
+          "#ffc2aa",
+          "#fff0ea"
+        ]
+      },
+      "accent-text-light": {
+        "role": "secondary",
+        "displayName": "Accent Text (Light)",
+        "canonical": "#9e2f0a",
+        "tonalRamp": [
+          "#3d1408",
+          "#68230d",
+          "#9e2f0a",
+          "#cf4d1f",
+          "#f15a24",
+          "#ff9870",
+          "#ffc2aa",
+          "#fff0ea"
+        ]
+      },
+      "amber-text-dark": {
+        "role": "secondary",
+        "displayName": "Amber Text (Dark)",
+        "canonical": "#ffd175",
+        "tonalRamp": [
+          "#3d2605",
+          "#613d08",
+          "#8a4a00",
+          "#c2750a",
+          "#fbb03b",
+          "#ffd175",
+          "#ffe5ad",
+          "#fff7e6"
+        ]
+      },
+      "amber-text-light": {
+        "role": "secondary",
+        "displayName": "Amber Text (Light)",
+        "canonical": "#8a4a00",
+        "tonalRamp": [
+          "#3d2605",
+          "#613d08",
+          "#8a4a00",
+          "#c2750a",
+          "#fbb03b",
+          "#ffd175",
+          "#ffe5ad",
+          "#fff7e6"
+        ]
+      },
+      "danger-text-dark": {
+        "role": "secondary",
+        "displayName": "Danger Text (Dark)",
+        "canonical": "#f87171",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#ef4444",
+          "#f87171",
+          "#fca5a5",
+          "#fee2e2"
+        ]
+      },
+      "danger-text-light": {
+        "role": "secondary",
+        "displayName": "Danger Text (Light)",
+        "canonical": "#b91c1c",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#ef4444",
+          "#f87171",
+          "#fca5a5",
+          "#fee2e2"
+        ]
+      },
+      "cue-sky-dark": {
+        "role": "tertiary",
+        "displayName": "Cue Sky (Dark)",
+        "canonical": "#7dd3fc",
+        "tonalRamp": [
+          "#082f49",
+          "#0c4a6e",
+          "#075985",
+          "#0284c7",
+          "#38bdf8",
+          "#7dd3fc",
+          "#bae6fd",
+          "#f0f9ff"
+        ]
+      },
+      "cue-sky-light": {
+        "role": "tertiary",
+        "displayName": "Cue Sky (Light)",
+        "canonical": "#075985",
+        "tonalRamp": [
+          "#082f49",
+          "#0c4a6e",
+          "#075985",
+          "#0284c7",
+          "#38bdf8",
+          "#7dd3fc",
+          "#bae6fd",
+          "#f0f9ff"
+        ]
+      },
+      "cue-violet-dark": {
+        "role": "tertiary",
+        "displayName": "Cue Violet (Dark)",
+        "canonical": "#c4b5fd",
+        "tonalRamp": [
+          "#2e1065",
+          "#4c1d95",
+          "#5b21b6",
+          "#7c3aed",
+          "#a78bfa",
+          "#c4b5fd",
+          "#ddd6fe",
+          "#f5f3ff"
+        ]
+      },
+      "cue-violet-light": {
+        "role": "tertiary",
+        "displayName": "Cue Violet (Light)",
+        "canonical": "#5b21b6",
+        "tonalRamp": [
+          "#2e1065",
+          "#4c1d95",
+          "#5b21b6",
+          "#7c3aed",
+          "#a78bfa",
+          "#c4b5fd",
+          "#ddd6fe",
+          "#f5f3ff"
+        ]
+      },
+      "cue-emerald-dark": {
+        "role": "tertiary",
+        "displayName": "Cue Emerald (Dark)",
+        "canonical": "#6ee7b7",
+        "tonalRamp": [
+          "#022c22",
+          "#064e3b",
+          "#065f46",
+          "#059669",
+          "#10b981",
+          "#6ee7b7",
+          "#a7f3d0",
+          "#ecfdf5"
+        ]
+      },
+      "cue-emerald-light": {
+        "role": "tertiary",
+        "displayName": "Cue Emerald (Light)",
+        "canonical": "#065f46",
+        "tonalRamp": [
+          "#022c22",
+          "#064e3b",
+          "#065f46",
+          "#059669",
+          "#10b981",
+          "#6ee7b7",
+          "#a7f3d0",
+          "#ecfdf5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page h1 titles only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Slide-over drawer headers and modal titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card h2 headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions, notices, and form text (16px on mobile inputs)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "12px floor for badges, timestamps, buttons, and form labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "overlay-drawer",
+        "value": "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+        "purpose": "Slide-over Flow Builder drawer elevated over a 60% black scrim."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-surface",
+        "value": "150ms ease",
+        "purpose": "Theme background, foreground, and interactive state transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary CTA (New Template, Save Changes, Apply).",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg><span>New Template</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 16px; border: none; border-radius: 8px; background: #f15a24; color: #121214; font: 600 14px/1.2 Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-primary:hover { background: #fbb03b; } .ds-btn-primary:focus-visible { outline: 2px solid #fbb03b; outline-offset: 2px; } .ds-btn-primary:active { background: #e52521; color: #f4f4f6; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral outline action (Edit, Duplicate, View Cues, Cancel).",
+      "html": "<button class=\"ds-btn-secondary\">Edit</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; min-height: 36px; padding: 8px 12px; border: 1px solid #2b2b31; border-radius: 8px; background: #1a1a1e; color: #f4f4f6; font: 500 12px/1.2 Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-secondary:hover { background: #222228; } .ds-btn-secondary:focus-visible { outline: 2px solid #fbb03b; outline-offset: 2px; } .ds-btn-secondary:active { background: #2b2b31; }"
+    },
+    {
+      "name": "Destructive Confirm Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Second-step permanent delete confirmation button.",
+      "html": "<button class=\"ds-btn-danger\">Confirm Delete</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; min-height: 36px; padding: 8px 12px; border: none; border-radius: 8px; background: #b91c1c; color: #ffffff; font: 600 12px/1.2 Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-danger:hover { background: #991b1b; } .ds-btn-danger:focus-visible { outline: 2px solid #fbb03b; outline-offset: 2px; } .ds-btn-danger:active { background: #7f1d1d; }"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Standard form input with muted surface and crisp focus ring.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"e.g. Easter Special Service\" />",
+      "css": ".ds-input { width: 100%; height: 36px; padding: 8px 12px; border: 1px solid #2b2b31; border-radius: 8px; background: #222228; color: #f4f4f6; font: 400 14px/1.4 Inter, system-ui, sans-serif; } .ds-input::placeholder { color: #a1a1aa; } .ds-input:hover { border-color: #3f3f46; } .ds-input:focus-visible { outline: 2px solid #fbb03b; outline-offset: 2px; }"
+    },
+    {
+      "name": "Service Template Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Flat-layered card displaying a service flow with hairline-divided steps.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-head\"><h3 class=\"ds-card-title\">Communion Sunday</h3><span class=\"ds-dur\">15m</span></div><ul class=\"ds-steps\"><li><span class=\"ds-time\">09:00</span><span class=\"ds-tag\">Segment</span><span>Communion Prep</span></li><li><span class=\"ds-time\">09:05</span><span class=\"ds-tag-song\">Song</span><span>Response Song</span></li></ul></section>",
+      "css": ".ds-card { border: 1px solid #2b2b31; border-radius: 12px; background: #1a1a1e; color: #f4f4f6; padding: 20px; font-family: Inter, system-ui, sans-serif; } .ds-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; } .ds-card-title { margin: 0; font: 700 16px/1.35 Montserrat, system-ui, sans-serif; } .ds-dur { border-radius: 4px; background: rgba(251,176,59,0.2); color: #ffd175; padding: 2px 8px; font: 600 12px/1.33 ui-monospace, monospace; } .ds-steps { list-style: none; margin: 0; padding: 0; border-radius: 8px; background: rgba(34,34,40,0.6); } .ds-steps li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 12px; border-top: 1px solid rgba(43,43,49,0.7); } .ds-steps li:first-child { border-top: none; } .ds-time { color: #a1a1aa; font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; } .ds-tag { border-radius: 4px; padding: 2px 6px; font-weight: 600; background: rgba(14,165,233,0.15); color: #7dd3fc; } .ds-tag-song { border-radius: 4px; padding: 2px 6px; font-weight: 600; background: rgba(241,90,36,0.15); color: #ff9870; }"
+    },
+    {
+      "name": "Active Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Selected route row inside the 256px desktop sidebar.",
+      "html": "<a class=\"ds-nav-active\" href=\"#\"><span>Templates</span><span class=\"ds-dot\"></span></a>",
+      "css": ".ds-nav-active { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 8px 12px; border-radius: 8px; background: rgba(241,90,36,0.15); color: #ff9870; text-decoration: none; font: 500 14px/1.4 Inter, system-ui, sans-serif; box-shadow: inset 0 0 0 1px rgba(241,90,36,0.35); } .ds-nav-active:focus-visible { outline: 2px solid #fbb03b; outline-offset: 2px; } .ds-dot { width: 8px; height: 8px; border-radius: 9999px; background: linear-gradient(135deg, #e52521 0%, #f15a24 55%, #fbb03b 100%); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sanctuary Control Desk",
+    "overview": "TACC Worship & Services (PAW) is modeled after a well-lit sanctuary production console: calm, flat-layered dark charcoal surfaces (#121214 / #1A1A1E) recede so live run-of-show timestamps, worship keys, roster status, and team cues remain scannable from a dim tech booth or stage wing. A persistent Light Mode mirror (#F4F4F6 / #FFFFFF) supports bright daytime office and sanctuary prep without losing contrast.\n\nWarm Flame Torch accents (#E52521, #F15A24, #FBB03B) are drawn directly from Brandsheet.jpeg and tacc Main LOGO.png and reserved strictly for primary actions, active navigation, and meaningful state indicators. Decorative glow shadows, gradient headings, nested card boxes, and eyebrow kickers are intentionally rejected so the interface stays composed and task-first.",
+    "keyCharacteristics": [
+      "Dark-first flat tonal surfaces with a WCAG AA-compliant Light Mode counterpart.",
+      "Strict Flame Torch accent restraint paired with dedicated dual-theme text tokens for >= 4.5:1 contrast.",
+      "Structural responsiveness: fixed desktop sidebar, slide-over task drawers, and 44px mobile touch controls with a bottom \"More\" sheet.",
+      "Crisp geometric headings (Montserrat) over readable utilitarian copy (Inter) and tabular numeric timestamps."
+    ],
+    "rules": [
+      {
+        "name": "The Dual-Mode AA Rule",
+        "body": "Never place raw brand orange (#f15a24), amber (#fbb03b), or red (#e52521) as small text on a surface. Always bind semantic text to --tacc-accent-text, --tacc-amber-text, --tacc-danger-text, or paired dark: colors verifying >= 4.5:1 contrast in both Dark and Light Mode.",
+        "section": "colors"
+      },
+      {
+        "name": "The Accent-Means-Action Rule",
+        "body": "Reserve solid #f15a24 fills for one primary action per viewport or drawer, and soft 15%-20% tints for active navigation and semantic badges.",
+        "section": "colors"
+      },
+      {
+        "name": "The 12px Floor Rule",
+        "body": "Never ship UI text smaller than 12px (text-xs). Avoid text-[9px], text-[10px], and text-[11px] across cards, badges, and navigation.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-Inset Rule",
+        "body": "Inside a bordered card or drawer, divide rows with single-pixel divide-y hairlines or borderless muted tonal fills. Never nest bordered boxes three or four levels deep.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use dual-mode semantic CSS variables (--tacc-accent-text, --tacc-amber-text, --tacc-danger-text) for all colored text so both Dark (#121214) and Light (#f4f4f6) modes exceed 4.5:1 contrast.",
+      "Do enforce min-h-11 (44px) touch targets and 16px (text-base md:text-sm) input font sizes on mobile viewports.",
+      "Do require confirmation before permanent destructive actions and guard dirty forms against accidental dismissal (Esc, backdrop click, tab close).",
+      "Do keep Team Cues readable on touch, keyboard, and screen readers via explicit disclosure buttons (aria-expanded, aria-controls).",
+      "Do use inline SVG icons (15-18px, uniform stroke weight) for UI actions and .tabular-nums for clocks, durations, and counts."
+    ],
+    "donts": [
+      "Don't place eyebrow/kicker labels above page h1 headings or use Unicode characters as action icons.",
+      "Don't ship text smaller than 12px (text-xs) or hide essential metadata behind hover-only title tooltips.",
+      "Don't nest bordered cards inside bordered cards inside bordered forms; prefer divide-y hairlines and flat muted insets.",
+      "Don't use raw #e52521 or #fbb03b as small body/button text directly on dark or white surfaces.",
+      "Don't leave primary workflows unreachable from mobile navigation or flash empty states during async loading/error states."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "a29e1daf545c3713905995ff5ed3f9f543b0784da0a1cf2e75a9379203729b46"
+  }
+}

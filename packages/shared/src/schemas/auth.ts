@@ -32,6 +32,9 @@ export const profileSchema = z.object({
   preferredTheme: themePreferenceSchema,
   emailAlerts: z.boolean(),
   pushAlerts: z.boolean(),
+  approvedBy: z.string().uuid().nullable().optional(),
+  approvedAt: z.string().datetime().nullable().optional(),
+  suspensionReason: z.string().max(240).nullable().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
