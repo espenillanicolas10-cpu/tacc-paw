@@ -23,12 +23,27 @@ const MORE_NAV_ITEMS = NAV_ITEMS.filter((item) => !item.mobile);
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { me, loading, isOnline, unreadCount, lastSyncedAt } = useApp();
+  const {
+    me,
+    loading,
+    error,
+    authErrorCode,
+    isOnline,
+    unreadCount,
+    lastSyncedAt,
+    refreshMe,
+  } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreSheetRef = useRef<HTMLDivElement | null>(null);
   const moreCloseBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const isPending = me?.profile.status === 'pending_approval';
+  const isSuspended =
+    me?.profile.status === 'suspended' || authErrorCode === 'ACCOUNT_SUSPENDED';
+  const isUnauthenticated =
+    !loading && !me && authErrorCode === 'UNAUTHENTICATED';
+  const hasProfileLoadError =
+    !loading && !me && !isUnauthenticated && !isSuspended && Boolean(error);
   const moreActive = MORE_NAV_ITEMS.some((item) =>
     pathname.startsWith(item.href),
   );
@@ -203,6 +218,67 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 href="/login"
                 className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
+              >
+                Switch / Sign In
+              </Link>
+            </div>
+          </div>
+        ) : isSuspended ? (
+          <div
+            role="alert"
+            className="mx-auto max-w-xl rounded-2xl border border-red-600/40 bg-[var(--tacc-surface)] p-8 text-center"
+          >
+            <span className="inline-flex rounded-full bg-red-500/15 px-3 py-1 text-xs font-semibold text-[var(--tacc-danger-text)]">
+              Account Suspended
+            </span>
+            <h1 className="mt-4 text-2xl font-bold">Access Suspended</h1>
+            <p className="mt-2 text-sm text-[var(--tacc-text-muted)]">
+              Your TACC Worship &amp; Services account is currently suspended.
+              Please contact a Ministry Admin if you believe this is an error.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
+              >
+                Switch / Sign In
+              </Link>
+            </div>
+          </div>
+        ) : isUnauthenticated ? (
+          <div className="mx-auto max-w-xl rounded-2xl border border-[var(--tacc-border)] bg-[var(--tacc-surface)] p-8 text-center">
+            <h1 className="text-2xl font-bold">Sign In Required</h1>
+            <p className="mt-2 text-sm text-[var(--tacc-text-muted)]">
+              Sign in to access TACC Worship &amp; Services schedules, rosters,
+              and rehearsal charts.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-5 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
+              >
+                Go to Sign In
+              </Link>
+            </div>
+          </div>
+        ) : hasProfileLoadError ? (
+          <div
+            role="alert"
+            className="mx-auto max-w-xl rounded-2xl border border-red-600/40 bg-[var(--tacc-surface)] p-8 text-center"
+          >
+            <h1 className="text-2xl font-bold">Could Not Load Workspace</h1>
+            <p className="mt-2 text-sm text-[var(--tacc-text-muted)]">{error}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => void refreshMe()}
+                className="inline-flex min-h-11 items-center rounded-lg bg-[#F15A24] px-4 py-2 text-sm font-semibold text-[#121214] hover:bg-[#FBB03B]"
+              >
+                Retry
+              </button>
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center rounded-lg border border-[var(--tacc-border)] px-4 py-2 text-sm font-medium hover:border-[#F15A24]"
               >
                 Switch / Sign In
               </Link>

@@ -10,9 +10,11 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  apiErrorResponseSchema,
   meResponseSchema,
   notificationsListResponseSchema,
   offlineSnapshotResponseSchema,
+  type ApiErrorCode,
   type DemoPersona,
   type MeData,
   type OfflineSnapshotData,
@@ -29,6 +31,7 @@ interface AppContextValue {
   actor: RbacActor | null;
   loading: boolean;
   error: string | null;
+  authErrorCode: ApiErrorCode | 'NETWORK_ERROR' | null;
   theme: ThemePreference;
   isOnline: boolean;
   unreadCount: number;
@@ -56,6 +59,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<
+    ApiErrorCode | 'NETWORK_ERROR' | null
+  >(null);
   const [theme, setTheme] = useState<ThemePreference>('dark');
   const [isOnline, setIsOnline] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -98,25 +104,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const fetchMe = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setAuthErrorCode(null);
     try {
       const response = await fetch('/api/v1/me', { cache: 'no-store' });
-      const json: unknown = await response.json();
+      let json: unknown = null;
+      try {
+        json = await response.json();
+      } catch {
+        json = null;
+      }
       if (!response.ok) {
+        const parsedErr = apiErrorResponseSchema.safeParse(json);
         setMe(null);
         setUnreadCount(0);
-        setError('Sign in required to access ministry workspace.');
+        if (parsedErr.success) {
+          setAuthErrorCode(parsedErr.data.error.code);
+          setError(parsedErr.data.error.message);
+        } else {
+          setAuthErrorCode(
+            response.status === 401
+              ? 'UNAUTHENTICATED'
+              : response.status === 403
+                ? 'ACCOUNT_SUSPENDED'
+                : 'INTERNAL_ERROR',
+          );
+          setError('Sign in required to access ministry workspace.');
+        }
         return;
       }
       const parsed = meResponseSchema.parse(json);
       setMe(parsed.data);
-      if (parsed.data.profile.status === 'active') {
+      if (parsed.data.profile.status === 'suspended') {
+        setAuthErrorCode('ACCOUNT_SUSPENDED');
+        setUnreadCount(0);
+      } else if (parsed.data.profile.status === 'active') {
+        setAuthErrorCode(null);
         void refreshUnreadCount();
         void syncOfflineSnapshot();
       } else {
+        setAuthErrorCode(null);
         setUnreadCount(0);
       }
     } catch {
-      setError('Unable to load account profile (you may be offline).');
+      setAuthErrorCode('NETWORK_ERROR');
+      setError('Unable to load account profile. Check your connection or retry.');
       const cached = await loadOfflineSnapshot();
       if (cached) setLastSyncedAt(cached.syncedAt);
     } finally {
@@ -198,6 +229,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       actor,
       loading,
       error,
+      authErrorCode,
       theme,
       isOnline,
       unreadCount,
@@ -214,6 +246,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       actor,
       loading,
       error,
+      authErrorCode,
       theme,
       isOnline,
       unreadCount,
