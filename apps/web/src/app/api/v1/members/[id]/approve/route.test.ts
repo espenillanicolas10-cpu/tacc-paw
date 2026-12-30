@@ -89,6 +89,43 @@ describe('POST /api/v1/members/[id]/approve & /reject integration', () => {
     expect(selfRes.status).toBe(409);
   });
 
+  it('reactivates a suspended member and clears suspensionReason', async () => {
+    const ACTIVE_CALEB = '20000000-0000-4000-8000-000000000005';
+
+    const suspendRes = await rejectMember(
+      new Request(`http://localhost/api/v1/members/${ACTIVE_CALEB}/reject`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({ reason: 'Temporary leave' }),
+      }),
+      { params: Promise.resolve({ id: ACTIVE_CALEB }) },
+    );
+    expect(suspendRes.status).toBe(200);
+    expect(
+      memberDetailResponseSchema.parse(await suspendRes.json()).data.profile
+        .status,
+    ).toBe('suspended');
+
+    const reactivateRes = await approveMember(
+      new Request(`http://localhost/api/v1/members/${ACTIVE_CALEB}/approve`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-paw-demo-persona': 'admin',
+        },
+        body: JSON.stringify({}),
+      }),
+      { params: Promise.resolve({ id: ACTIVE_CALEB }) },
+    );
+    expect(reactivateRes.status).toBe(200);
+    const parsed = memberDetailResponseSchema.parse(await reactivateRes.json());
+    expect(parsed.data.profile.status).toBe('active');
+    expect(parsed.data.profile.suspensionReason).toBeNull();
+  });
+
   it('forbids Team Leads from approving or rejecting members', async () => {
     const res = await approveMember(
       new Request(`http://localhost/api/v1/members/${PENDING_MIA}/approve`, {

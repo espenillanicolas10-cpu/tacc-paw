@@ -215,6 +215,29 @@ export function MembersTab({
     }
   }
 
+  async function reactivateMember(member: MemberDirectoryItem) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v1/members/${member.profile.id}/approve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        error?: { message: string };
+      };
+      if (!res.ok || !body.ok) {
+        onNotice('error', body.error?.message ?? 'Unable to reactivate member.');
+        return;
+      }
+      onNotice('success', `Reactivated ${member.profile.fullName}.`);
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -317,9 +340,19 @@ export function MembersTab({
                 )}
               </div>
 
+              {member.profile.status === 'suspended' &&
+                member.profile.suspensionReason && (
+                  <p className="rounded-lg border border-[#E52521]/25 bg-[#E52521]/5 px-2.5 py-1.5 text-xs text-[var(--tacc-text-muted)]">
+                    <span className="font-semibold text-[#E52521]">
+                      Suspended reason:
+                    </span>{' '}
+                    {member.profile.suspensionReason}
+                  </p>
+                )}
+
               {(canEditAnyTeam || isAdmin) && (
                 <div className="mt-auto flex flex-wrap gap-2 border-t border-[var(--tacc-border)] pt-3">
-                  {canEditAnyTeam && (
+                  {canEditAnyTeam && member.profile.status !== 'suspended' && (
                     <button
                       type="button"
                       onClick={() => openPositionsModal(member)}
@@ -347,6 +380,18 @@ export function MembersTab({
                       Suspend
                     </button>
                   )}
+                  {isAdmin &&
+                    !isSelf &&
+                    member.profile.status === 'suspended' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void reactivateMember(member)}
+                        className="ml-auto inline-flex min-h-9 items-center rounded-lg border border-emerald-600/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300"
+                      >
+                        Reactivate
+                      </button>
+                    )}
                 </div>
               )}
             </article>
